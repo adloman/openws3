@@ -14,5 +14,7 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color);
    sx 0: small letters instead, 3x5 behind a blank column in a cell of 4x8, for the unit after a count: only M, A and H exist
    (anything else is blank). */
 void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg);
+/* draw the top (top=1) or bottom (top=0) half of one character cell (6*sx x 8*sy; split at 4*sy) */
+void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg);
 
 #endif

@@ -2,25 +2,32 @@
 #ifndef LAYOUT_H
 #define LAYOUT_H
 
-/* three header boxes: set current | input voltage | target voltage */
-#define UI_BOX_X0       1
-#define UI_BOX_PITCH    80
-#define UI_BOX_W        78
+/* three header boxes: set current | input voltage | target voltage (different widths) */
 #define UI_HDR_Y        0
-#define UI_HDR_H        30
-#define UI_HDR_TX       9
+#define UI_HDR_H        38
+#define UI_HDR_X0       1
+#define UI_HDR_W0       74
+#define UI_HDR_X1       76
+#define UI_HDR_W1       88
+#define UI_HDR_X2       165
+#define UI_HDR_W2       74
+#define UI_HDR_TX       2
 #define UI_HDR_TY       3
 
 /* 3 x 2 port cells */
-#define UI_CELL_Y0      34
-#define UI_CELL_PITCH_Y 103
-#define UI_CELL_H       100
-#define UI_BADGE_X      2
-#define UI_BADGE_W      12
-#define UI_CELL_VX      16
-#define UI_CELL_VY      20
-#define UI_CELL_IX      16
-#define UI_CELL_IY      64
+#define UI_CELL_X0      1
+#define UI_CELL_PITCH_X 80
+#define UI_CELL_W       78
+#define UI_CELL_Y0      41
+#define UI_CELL_PITCH_Y 100
+#define UI_CELL_H       96
+#define UI_CELL_TX      4
+#define UI_CELL_NY      2        /* port number at the top */
+#define UI_CELL_VY      27       /* voltage digits */
+#define UI_CELL_IY      68       /* status / current line */
+#define UI_CELL_BY      86       /* charge bar */
+#define UI_BAR_W        70
+#define UI_BAR_H        8
 #define UI_FRAME        3        /* port settings mode: the frame round the selected cell */
 
 /* RGB565 */
@@ -42,7 +49,7 @@
 /* per-port state dot, index = PS_* (idle probe charge rest full bleed fault wait) */
 #define UI_C_DOT        { 0x2104, 0xFFE0, 0xF800, 0xFD20, 0xFFFF, 0x041F, 0xF81F, 0xAFE5 }
 #define UI_DOT_X        66
-#define UI_DOT_Y        16
+#define UI_DOT_Y        6
 #define UI_DOT_S        8
 
 #endif

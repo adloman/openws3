@@ -16,7 +16,7 @@ __sbit __at (0xC8) RST;
 /* MADCTL bits: MY 0x80, MX 0x40, MV 0x20, ML 0x10, BGR 0x08, MH 0x04.
  * 0x00 = portrait, top-left origin.  If the picture is rotated 90/180/270 degrees,
  * set 0x60 / 0xC0 / 0xA0.  Add 0x08 if red and blue are swapped. */
-#define LCD_MADCTL 0x60
+#define LCD_MADCTL 0x00
 /* ST7789 IPS panels usually need the display inversion on.  If the picture looks
  * like a photographic negative, set this to 0. */
 #define LCD_INVON 1
@@ -170,4 +170,26 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
         }
         CS = 1;
     }
+}
+
+/* draw the top (top=1) or bottom (top=0) half of one character cell (6*sx x 8*sy; split at 4*sy) */
+void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg)
+{
+    uint8_t col[5], c, r, i, j, k, rows = FONT_H_PX * sy, cols = FONT_W * sx;
+    uint8_t fh = fg >> 8, fl = fg & 0xFF, bh = bg >> 8, bl = bg & 0xFF;
+    uint8_t r0 = top ? 0 : (uint8_t)(rows / 2), r1 = top ? (uint8_t)(rows / 2) : rows;
+    c = (uint8_t)ch;
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+    if (c < FONT_FIRST || c > FONT_LAST) c = ' ';
+    for (i = 0; i < 5; i++) col[i] = font5x7[(uint8_t)(c - FONT_FIRST) * 5 + i];
+    window(x, (uint8_t)(y + r0), cols, (uint8_t)(r1 - r0));
+    for (r = r0; r < r1; r++) {
+        k = r / sy;
+        for (i = 0; i < 5; i++) {
+            uint8_t on = k < 7 && ((col[i] >> k) & 1);
+            for (j = 0; j < sx; j++) { if (on) { tx(fh); tx(fl); } else { tx(bh); tx(bl); } }
+        }
+        for (j = 0; j < sx; j++) { tx(bh); tx(bl); }
+    }
+    CS = 1;
 }

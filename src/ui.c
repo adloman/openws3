@@ -86,7 +86,7 @@ static uint16_t bar_color(uint16_t mv) REENT
     if (mv >= 4350) return th(R_GOOD);
     {
         uint16_t pale = mix565(th(R_GOOD), th(R_BG), 128);
-        uint8_t k = (uint8_t)(((uint16_t)(mv - 4200) * 255u) / 150u);
+        uint8_t k = (uint8_t)((((uint16_t)(mv - 4200) * 255u) / 150u) & 0xE0);   /* 8 steps: fewer repaints */
         return mix565(pale, th(R_GOOD), k);
     }
 }
@@ -102,16 +102,6 @@ static uint8_t diff(const char XD *was, const char *s, uint8_t n) REENT
     d_last = n;
     if (slen(was) == n) while (d_last > d_first && was[d_last - 1] == s[d_last - 1]) d_last--;
     return 1;
-}
-
-/* draw that span of `s`, whose first character sits at x */
-static void draw_span(uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, const char *s, uint16_t fg, uint16_t bg) REENT
-{
-    static char XD part[ROW_COLS + 1];
-    uint8_t i;
-    for (i = d_first; i < d_last; i++) part[i - d_first] = s[i];
-    part[d_last - d_first] = 0;
-    lcd_text((uint8_t)(x + d_first * 6 * sx), y, part, sx, sy, fg, bg);
 }
 
 /* centre `text` on the 240 px wide screen at scale sx,sy */
@@ -155,11 +145,14 @@ void ui_message(uint8_t role, const char *title, const char *line2, const char *
  * the screen shows in the colour *was_fg; a new colour redraws it all.  Then `was` holds `s`. */
 static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s) REENT
 {
+    static char XD part[ROW_COLS + 1];
     uint8_t i, n = slen(s);
     if (n > max) n = max;
     if (*was_fg != fg) { *was_fg = fg; was[0] = 0; }
     if (!diff(was, s, n)) return 0;
-    draw_span(x, y, sx, sy, s, fg, bg);
+    for (i = d_first; i < d_last; i++) part[i - d_first] = s[i];
+    part[d_last - d_first] = 0;
+    lcd_text((uint8_t)(x + d_first * 6 * sx), y, part, sx, sy, fg, bg);
     for (i = 0; i < n; i++) was[i] = s[i];
     was[n] = 0;
     return 1;
@@ -186,25 +179,11 @@ static uint8_t changed(uint8_t e, uint16_t c) REENT
     return 1;
 }
 
-/* draw the characters [first,last) of s, with `gap` px between the character cells.  The last `un` characters (0 = none) are
- * the unit: drawn `drop` px lower and in the colour ufg. */
-static void draw_gap(uint8_t x, uint8_t y, const char *s, uint8_t n, uint8_t first, uint8_t last, uint8_t sx, uint8_t sy, uint8_t gap,
-                     uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg) REENT
-{
-    uint8_t i;
-    char c[2];
-    for (i = first; i < last; i++) {
-        c[0] = s[i]; c[1] = 0;
-        lcd_text((uint8_t)(x + i * (6 * sx + gap)), (uint8_t)(y + ((i >= n - un) ? drop : 0)), c, sx, sy,
-                 (i >= n - un) ? ufg : fg, bg);
-    }
-}
-
-/* show() with a gap between the characters and an optional unit colour/drop (the text length must stay the same) */
+/* show() with `gap` px between the characters (the text length must stay the same) */
 static uint8_t show_gap(uint8_t e, uint8_t x, uint8_t y, const char *s, uint8_t max, uint8_t sx, uint8_t sy, uint8_t gap,
-                        uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg) REENT
+                        uint16_t fg, uint16_t bg) REENT
 {
-    uint8_t first, last, n = slen(s);
+    uint8_t i, first, last, n = slen(s);
     if (n > max) n = max;
     if (shown_fg[e] != fg) { shown_fg[e] = fg; shown[e][0] = 0; }
     first = 0;
@@ -212,7 +191,11 @@ static uint8_t show_gap(uint8_t e, uint8_t x, uint8_t y, const char *s, uint8_t 
     if (first == n && shown[e][n] == 0) return 0;
     last = n;
     if (slen(shown[e]) == n) while (last > first && shown[e][last - 1] == s[last - 1]) last--;
-    draw_gap(x, y, s, n, first, last, sx, sy, gap, fg, un, ufg, drop, bg);
+    for (i = first; i < last; i++) {
+        char c[2];
+        c[0] = s[i]; c[1] = 0;
+        lcd_text((uint8_t)(x + i * (6 * sx + gap)), y, c, sx, sy, fg, bg);
+    }
     copy_to_shown(e, s, n);
     return 1;
 }
@@ -237,8 +220,6 @@ static void box_draw(uint8_t b, uint16_t bg) REENT
     flip_wait[p] = 0;
     flip_mask[p] = 0;
 }
-
-static void box(uint8_t b, uint16_t bg) REENT { if (box_bg[b] != bg) box_draw(b, bg); }
 
 void ui_main_init(void) REENT
 {
@@ -318,7 +299,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
         else if (s->usb_off && s->tphase) { scopy(t, "USB OFF"); col = th(R_GOOD); }   /* 1 s in 4 */
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
-    box(e, bg);
+    if (box_bg[e] != bg) box_draw(e, bg);
     n = slen(t);
     avail = (uint8_t)(hdr_w(e) - 2 * UI_HDR_TX);
     sx = (n <= (uint8_t)((avail + 2) / 14)) ? 2 : 1;        /* 2x4 with a 2 px gap, else 1x4 */
@@ -374,7 +355,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     st = s->state[p]; off = s->set[p] == PV_OFF;
     full = !s->ps && st == PS_FULL;                  /* a full port's cell is tinted, so it shows from across the room */
     bg = full ? th(R_FULL) : th(R_BOX);
-    box(3 + p, bg);
+    if (box_bg[3 + p] != bg) box_draw(3 + p, bg);
 
     if (part == 0) {                                 /* voltage, or the port settings value */
         if (s->ps) {
@@ -383,7 +364,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             if (edit) { uint8_t n2; t[0] = '<'; n2 = slen(t); t[n2] = '>'; t[n2 + 1] = 0; }
             pad(t, 6);
             fg = edit ? th(R_WARN) : off ? th(R_DIM) : th(R_TEXT);
-            show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_VY), t, 6, 1, 3, 1, fg, 0, 0, 0, bg);
+            show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_VY), t, 6, 1, 3, 1, fg, bg);
         } else {
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
             fmt_v2(t, cal_port_mv(s->v[p]));
@@ -392,7 +373,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             if (reset) { flip_wait[p] = 0; flip_mask[p] = 0; }
             if (!settings.flip || reset) {
                 /* digits at 2x5, the V small (1x2) at the bottom right; V is redrawn with the digits after a repaint */
-                show_gap(e, px, py, t, 4, 2, 5, 2, fg, 0, 0, 0, bg);
+                show_gap(e, px, py, t, 4, 2, 5, 2, fg, bg);
                 if (reset) lcd_text((uint8_t)(px + 57), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
             } else if (!flip_wait[p]) {
                 uint8_t i, m = 0;
@@ -470,6 +451,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             num /= (uint16_t)(tg - 3000);
             w = num > UI_CELL_W ? UI_CELL_W : (uint8_t)num;
         }
+        w = (uint8_t)(w & 0xFE);                        /* 2 px steps: fewer cell repaints */
         if (w) c = mix565(bar_color(mv), bg, 150);      /* a tint of the zone colour, so the text stays readable */
         if (fill_w[p] == w && fill_c[p] == c) return;
         fill_w[p] = w; fill_c[p] = c;

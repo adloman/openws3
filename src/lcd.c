@@ -173,7 +173,7 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
 }
 
 /* draw the top (top=1) or bottom (top=0) half of one character cell (6*sx x 8*sy; split at 4*sy) */
-void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg)
+void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg) REENT
 {
     uint8_t col[5], c, r, i, j, k, rows = FONT_H_PX * sy, cols = FONT_W * sx;
     uint8_t fh = fg >> 8, fl = fg & 0xFF, bh = bg >> 8, bl = bg & 0xFF;

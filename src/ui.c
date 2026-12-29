@@ -35,7 +35,7 @@ static uint8_t cell_y(uint8_t p) { return (uint8_t)(UI_CELL_Y0 + (p / 3) * UI_CE
 static uint8_t slen(const char *s) { uint8_t n = 0; while (s[n]) n++; return n; }
 static void scopy(char XD *d, const char *s) { while ((*d++ = *s++) != 0) ; }
 
-static void copy_to_shown(uint8_t e, const char *s, uint8_t n)
+static void copy_to_shown(uint8_t e, const char *s, uint8_t n) REENT
 {
     uint8_t i;
     for (i = 0; i < n; i++) shown[e][i] = s[i];
@@ -43,14 +43,14 @@ static void copy_to_shown(uint8_t e, const char *s, uint8_t n)
 }
 
 /* 0 = dark background, 1 = light background */
-static uint8_t is_light(uint16_t c)
+static uint8_t is_light(uint16_t c) REENT
 {
     uint16_t r = (uint16_t)((c >> 11) & 31), g = (uint16_t)((c >> 5) & 63), b = (uint16_t)(c & 31);
     return (uint16_t)(r * 2 + g * 3 + b * 2) > 150;
 }
 
 /* a colour that stands out on bg and is not the colour of the digits (fg) */
-static uint16_t unit_color(uint16_t bg, uint16_t fg)
+static uint16_t unit_color(uint16_t bg, uint16_t fg) REENT
 {
     uint16_t c = is_light(bg) ? 0x0000 : 0xFFFF;
     if (c == fg) c = th(R_DIM);
@@ -58,7 +58,7 @@ static uint16_t unit_color(uint16_t bg, uint16_t fg)
 }
 
 /* blend two RGB565 colours: t = 0 -> a, t = 255 -> b */
-static uint16_t mix565(uint16_t a, uint16_t b, uint8_t t)
+static uint16_t mix565(uint16_t a, uint16_t b, uint8_t t) REENT
 {
     uint16_t ar = (uint16_t)((a >> 11) & 31), ag = (uint16_t)((a >> 5) & 63), ab = (uint16_t)(a & 31);
     uint16_t br = (uint16_t)((b >> 11) & 31), bg = (uint16_t)((b >> 5) & 63), bb = (uint16_t)(b & 31);
@@ -69,7 +69,7 @@ static uint16_t mix565(uint16_t a, uint16_t b, uint8_t t)
 }
 
 /* the index of the unit (A or V) of a formatted value, 0xFF = none */
-static uint8_t unit_pos(const char *t, uint8_t n)
+static uint8_t unit_pos(const char *t, uint8_t n) REENT
 {
     if (n && (t[n - 1] == 'A' || t[n - 1] == 'V')) return (uint8_t)(n - 1);
     if (n >= 2 && t[n - 1] == '*' && (t[n - 2] == 'A' || t[n - 2] == 'V')) return (uint8_t)(n - 2);
@@ -78,7 +78,7 @@ static uint8_t unit_pos(const char *t, uint8_t n)
 
 /* the colour of the charge bar at a port voltage (mV):
  *   < 3.50 V red, < 3.85 V orange, < 4.20 V yellow, 4.20..4.35 V pale green -> bright green, >= 4.35 V green */
-static uint16_t bar_color(uint16_t mv)
+static uint16_t bar_color(uint16_t mv) REENT
 {
     if (mv < 3500) return th(R_BAD);
     if (mv < 3850) return th(R_WARN);
@@ -189,7 +189,7 @@ static uint8_t changed(uint8_t e, uint16_t c)
 /* draw the characters [first,last) of s, with `gap` px between the character cells.  The last `un` characters (0 = none) are
  * the unit: drawn `drop` px lower and in the colour ufg. */
 static void draw_gap(uint8_t x, uint8_t y, const char *s, uint8_t n, uint8_t first, uint8_t last, uint8_t sx, uint8_t sy, uint8_t gap,
-                     uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg)
+                     uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg) REENT
 {
     uint8_t i;
     char c[2];
@@ -202,7 +202,7 @@ static void draw_gap(uint8_t x, uint8_t y, const char *s, uint8_t n, uint8_t fir
 
 /* show() with a gap between the characters and an optional unit colour/drop (the text length must stay the same) */
 static uint8_t show_gap(uint8_t e, uint8_t x, uint8_t y, const char *s, uint8_t max, uint8_t sx, uint8_t sy, uint8_t gap,
-                        uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg)
+                        uint16_t fg, uint8_t un, uint16_t ufg, uint8_t drop, uint16_t bg) REENT
 {
     uint8_t first, last, n = slen(s);
     if (n > max) n = max;

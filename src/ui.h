@@ -24,15 +24,15 @@ typedef struct {
     uint8_t  sel, locked;                 /* port settings: the selected port; charging, nothing can be edited */
 } ui_state_t;
 
-void ui_splash(void);
+void ui_splash(void) REENT;
 /* full-screen message: the title (1x2, in the colour of role), a line under it (1x1) and up to two more lines (big 2x2, small 1x1); 0 = none */
-void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small);
-void ui_message_big(const char *big);     /* only the big line of the message on the screen, again (a number that changes) */
-void ui_main_init(void);                  /* draws the frame; elements fill in over the next calls (also when ps changes) */
-void ui_main_step(const ui_state_t *s);   /* refresh one element: the main screen, or with ps set the port settings mode on it */
+void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small) REENT;
+void ui_message_big(const char *big) REENT;   /* only the big line of the message on the screen, again (a number that changes) */
+void ui_main_init(void) REENT;                 /* draws the frame; elements fill in over the next calls (also when ps changes) */
+void ui_main_step(const ui_state_t *s) REENT;  /* refresh one element: the main screen, or with ps set the port settings mode on it */
 
 /* text screens (debug pages, menu): the app composes the rows, this draws them, skipping rows that did not change */
-void ui_text_enter(void);                /* clear the screen and forget what was shown */
-void ui_text_row(uint8_t row, const char *text, uint16_t color);   /* text: ROW_COLS characters (rowbuf.h) */
+void ui_text_enter(void) REENT;                /* clear the screen and forget what was shown */
+void ui_text_row(uint8_t row, const char *text, uint16_t color) REENT;   /* text: ROW_COLS characters (rowbuf.h) */
 
 #endif

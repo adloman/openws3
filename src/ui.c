@@ -32,8 +32,8 @@ static uint8_t hdr_w(uint8_t i) { return i == 0 ? UI_HDR_W0 : i == 1 ? UI_HDR_W1
 static uint8_t cell_x(uint8_t p) { return (uint8_t)(UI_CELL_X0 + (p % 3) * UI_CELL_PITCH_X); }
 static uint8_t cell_y(uint8_t p) { return (uint8_t)(UI_CELL_Y0 + (p / 3) * UI_CELL_PITCH_Y); }
 
-static uint8_t slen(const char *s) { uint8_t n = 0; while (s[n]) n++; return n; }
-static void scopy(char XD *d, const char *s) { while ((*d++ = *s++) != 0) ; }
+static uint8_t slen(const char *s) REENT { uint8_t n = 0; while (s[n]) n++; return n; }
+static void scopy(char XD *d, const char *s) REENT { while ((*d++ = *s++) != 0) ; }
 
 static void copy_to_shown(uint8_t e, const char *s, uint8_t n) REENT
 {
@@ -94,7 +94,7 @@ static uint16_t bar_color(uint16_t mv) REENT
 /* Only the characters that changed are drawn: at the bus rate a whole row takes ~13 ms, a 1x2 glyph ~1 ms.  diff() finds the span
  * [d_first, d_last) of `s` (n characters) that differs from `was`, what the screen shows; 0 = nothing changed. */
 static uint8_t XD d_first, d_last;
-static uint8_t diff(const char XD *was, const char *s, uint8_t n)
+static uint8_t diff(const char XD *was, const char *s, uint8_t n) REENT
 {
     d_first = 0;
     while (d_first < n && was[d_first] == s[d_first]) d_first++;
@@ -105,7 +105,7 @@ static uint8_t diff(const char XD *was, const char *s, uint8_t n)
 }
 
 /* draw that span of `s`, whose first character sits at x */
-static void draw_span(uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, const char *s, uint16_t fg, uint16_t bg)
+static void draw_span(uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, const char *s, uint16_t fg, uint16_t bg) REENT
 {
     static char XD part[ROW_COLS + 1];
     uint8_t i;
@@ -115,7 +115,7 @@ static void draw_span(uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, const char *
 }
 
 /* centre `text` on the 240 px wide screen at scale sx,sy */
-static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg)
+static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg) REENT
 {
     uint8_t w = (uint8_t)(slen(text) * 6 * sx);
     lcd_text(w >= LCD_PX_W ? 0 : (uint8_t)((LCD_PX_W - w) / 2), y, text, sx, sy, fg, bg);
@@ -129,7 +129,7 @@ static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16
 #define FW_STAGE ""
 #endif
 
-void ui_splash(void)
+void ui_splash(void) REENT
 {
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
     lcd_fill(0, 48, LCD_PX_W, 4, th(R_BAD));
@@ -142,7 +142,7 @@ void ui_splash(void)
 static char XD mbig[8];                              /* the big line of the message on the screen, and its colour */
 static uint16_t XD mbig_fg;
 
-void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small)
+void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small) REENT
 {
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
     centered(60, title, 2, 3, th(role), th(R_BG));
@@ -153,7 +153,7 @@ void ui_message(uint8_t role, const char *title, const char *line2, const char *
 
 /* The one rule for text: draw `s` (at most `max` characters) at x,y in fg on bg, only the characters that differ from `was`, the text
  * the screen shows in the colour *was_fg; a new colour redraws it all.  Then `was` holds `s`. */
-static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s)
+static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s) REENT
 {
     uint8_t i, n = slen(s);
     if (n > max) n = max;
@@ -165,13 +165,13 @@ static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, u
     return 1;
 }
 
-static uint8_t put(uint8_t e, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s)
+static uint8_t put(uint8_t e, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s) REENT
 {
     return show(shown[e], &shown_fg[e], 7, x, y, sx, sy, fg, bg, s);
 }
 
 /* The big line is drawn again in place, only the characters that changed: clearing it first would flash it. */
-void ui_message_big(const char *big)
+void ui_message_big(const char *big) REENT
 {
     uint8_t n = slen(big);
     if (n != slen(mbig)) { lcd_fill(0, 140, LCD_PX_W, 32, th(R_BG)); mbig[0] = 0; }     /* another length: all of it */
@@ -179,7 +179,7 @@ void ui_message_big(const char *big)
 }
 
 /* the same for a coloured square (a dot, a frame): true when it has to be drawn, in colour c */
-static uint8_t changed(uint8_t e, uint16_t c)
+static uint8_t changed(uint8_t e, uint16_t c) REENT
 {
     if (shown[e][0] && shown_fg[e] == c) return 0;
     shown[e][0] = 1; shown_fg[e] = c;
@@ -218,7 +218,7 @@ static uint8_t show_gap(uint8_t e, uint8_t x, uint8_t y, const char *s, uint8_t 
 }
 
 /* box b (a header box, or port b - 3) painted in bg, its elements marked as wiped */
-static void box_draw(uint8_t b, uint16_t bg)
+static void box_draw(uint8_t b, uint16_t bg) REENT
 {
     uint8_t p, k;
     char d[2];
@@ -238,9 +238,9 @@ static void box_draw(uint8_t b, uint16_t bg)
     flip_mask[p] = 0;
 }
 
-static void box(uint8_t b, uint16_t bg) { if (box_bg[b] != bg) box_draw(b, bg); }
+static void box(uint8_t b, uint16_t bg) REENT { if (box_bg[b] != bg) box_draw(b, bg); }
 
-void ui_main_init(void)
+void ui_main_init(void) REENT
 {
     uint8_t b, p;
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
@@ -251,16 +251,16 @@ void ui_main_init(void)
 }
 
 /* pad with spaces to n characters, so a shorter text overwrites the previous one */
-static void pad(char XD *t, uint8_t n) { uint8_t i = slen(t); while (i < n) t[i++] = ' '; t[i] = 0; }
+static void pad(char XD *t, uint8_t n) REENT { uint8_t i = slen(t); while (i < n) t[i++] = ' '; t[i] = 0; }
 
 /* a count in mAh (three digits at most, chg.h) with its sign: "+35", "-123".  Its unit is drawn after it by element() */
-static void count_text(char XD *t, int16_t mah)
+static void count_text(char XD *t, int16_t mah) REENT
 {
     t[0] = mah < 0 ? '-' : '+';
     fmt_u(t + 1, mah < 0 ? (uint16_t)-mah : (uint16_t)mah);
 }
 
-static void frame(uint8_t x, uint8_t y, uint16_t c)
+static void frame(uint8_t x, uint8_t y, uint16_t c) REENT
 {
     lcd_fill(x, y, UI_CELL_W, UI_FRAME, c);
     lcd_fill(x, (uint8_t)(y + UI_CELL_H - UI_FRAME), UI_CELL_W, UI_FRAME, c);
@@ -268,7 +268,7 @@ static void frame(uint8_t x, uint8_t y, uint16_t c)
     lcd_fill((uint8_t)(x + UI_CELL_W - UI_FRAME), y, UI_FRAME, UI_CELL_H, c);
 }
 
-static uint16_t status_color(uint8_t state)
+static uint16_t status_color(uint8_t state) REENT
 {
     switch (state) {
     case PS_CHARGE: return th(R_VOLT);
@@ -281,7 +281,7 @@ static uint16_t status_color(uint8_t state)
 }
 
 /* some port has its own value or is off: the current box gets a marker */
-static uint8_t mixed(const ui_state_t *s)
+static uint8_t mixed(const ui_state_t *s) REENT
 {
     uint8_t k;
     for (k = 0; k < NPORTS; k++) if (s->set[k] != PV_AUTO) return 1;
@@ -345,7 +345,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
 }
 
 /* "0.5A", the current a port charges at */
-static void amps1(char XD *t, uint8_t iu) { fmt_a1(t, cal_set_to_ma(iu)); }
+static void amps1(char XD *t, uint8_t iu) REENT { fmt_a1(t, cal_set_to_ma(iu)); }
 
 static const char *status_name(uint8_t st)
 {
@@ -478,14 +478,14 @@ static void element(const ui_state_t *s, uint8_t e) REENT
 static char XD dbg_shown[DBG_ROWS][DBG_COLS + 1];
 static uint16_t XD dbg_col[DBG_ROWS];
 
-void ui_text_enter(void)
+void ui_text_enter(void) REENT
 {
     uint8_t r;
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
     for (r = 0; r < DBG_ROWS; r++) dbg_shown[r][0] = 0;
 }
 
-void ui_text_row(uint8_t row, const char *text, uint16_t color)
+void ui_text_row(uint8_t row, const char *text, uint16_t color) REENT
 {
     if (row >= DBG_ROWS) return;
     show(dbg_shown[row], &dbg_col[row], DBG_COLS, 42, (uint8_t)(row * 24), 1, 3, color, th(R_BG), text);
@@ -496,7 +496,7 @@ void ui_text_row(uint8_t row, const char *text, uint16_t color)
 #define REFRESH_EVERY 64         /* must not share a factor with NELEM (27 = 3 x 9), or only some elements would ever be refreshed */
 static uint8_t XD refresh_div;
 
-void ui_main_step(const ui_state_t *s)
+void ui_main_step(const ui_state_t *s) REENT
 {
     uint8_t e = next_el;
     if (++next_el == NELEM) next_el = 0;

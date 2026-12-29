@@ -22,8 +22,8 @@ static uint16_t XD shown_fg[NELEM];
 static uint16_t XD box_bg[NBOX];
 static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
-static uint8_t XD bar_w[NPORTS];             /* the bar fill last drawn (0xFF = not drawn) */
-static uint16_t XD bar_c[NPORTS];            /* the bar colour last drawn */
+static uint8_t XD fill_w[NPORTS];            /* the charge-level fill painted in the cell: width in px (0 = none) */
+static uint16_t XD fill_c[NPORTS];           /* its colour */
 static uint8_t XD flip_wait[NPORTS];         /* 1 = the next visit finishes the flap */
 static uint8_t XD flip_mask[NPORTS];         /* the digits that are mid-flap */
 
@@ -230,10 +230,10 @@ static void box_draw(uint8_t b, uint16_t bg) REENT
     }
     p = b - 3;
     lcd_fill(cell_x(p), cell_y(p), UI_CELL_W, UI_CELL_H, bg);
+    if (fill_w[p]) lcd_fill(cell_x(p), cell_y(p), fill_w[p], UI_CELL_H, fill_c[p]);
     d[0] = (char)('1' + p); d[1] = 0;
     lcd_text((uint8_t)(cell_x(p) + UI_CELL_TX), (uint8_t)(cell_y(p) + UI_CELL_NY), d, 2, 3, th(R_TEXT), bg);
     for (k = 0; k < 4; k++) shown[3 + p * 4 + k][0] = 0;
-    bar_w[p] = 0xFF;
     flip_wait[p] = 0;
     flip_mask[p] = 0;
 }
@@ -244,8 +244,8 @@ void ui_main_init(void) REENT
 {
     uint8_t b, p;
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
+    for (p = 0; p < NPORTS; p++) { fill_w[p] = 0; fill_c[p] = 0; flip_wait[p] = 0; flip_mask[p] = 0; }
     for (b = 0; b < NBOX; b++) box_draw(b, th(R_BOX));
-    for (p = 0; p < NPORTS; p++) { bar_w[p] = 0xFF; flip_wait[p] = 0; flip_mask[p] = 0; }
     for (b = 0; b < 3; b++) { hdr_sx[b] = 0; hdr_len[b] = 0; }
     next_el = 0;
 }
@@ -366,7 +366,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
 {
     static char XD t[10];                      /* external RAM: direct RAM is full */
     static uint8_t XD pick, count, ux;         /* the item of the port cell shown now */
-    uint8_t k, p, part, x, y, st, off, full;
+    uint8_t k, p, part, x, y, st, off, full, reset;
     uint16_t fg, bg;
     if (e < 3) { header(s, e, t); return; }
     k = e - 3; p = k / 4; part = k % 4;
@@ -388,26 +388,28 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
             fmt_v2(t, cal_port_mv(s->v[p]));
             fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
-            if (!settings.flip || shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 5) {
-                /* plain drawing, and the first draw after a box repaint / colour change (digits + unit + drop) */
-                flip_wait[p] = 0; flip_mask[p] = 0;
-                show_gap(e, px, py, t, 5, 2, 4, 2, fg, 1, unit_color(bg, fg), 6, bg);
+            reset = (uint8_t)(shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 4);
+            if (reset) { flip_wait[p] = 0; flip_mask[p] = 0; }
+            if (!settings.flip || reset) {
+                /* digits at 2x5, the V small (1x2) at the bottom right; V is redrawn with the digits after a repaint */
+                show_gap(e, px, py, t, 4, 2, 5, 2, fg, 0, 0, 0, bg);
+                if (reset) lcd_text((uint8_t)(px + 57), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
             } else if (!flip_wait[p]) {
                 uint8_t i, m = 0;
                 for (i = 0; i < 4; i++) if (shown[e][i] != t[i]) m |= (uint8_t)(1 << i);
                 if (m) {
                     for (i = 0; i < 4; i++) if (m & (1 << i)) {
-                        lcd_text_half((uint8_t)(px + i * 14), py, t[i], 2, 4, 1, fg, bg);            /* top half: new digit */
-                        lcd_text_half((uint8_t)(px + i * 14), py, shown[e][i], 2, 4, 0, fg, bg);    /* bottom half: old digit */
+                        lcd_text_half((uint8_t)(px + i * 14), py, t[i], 2, 5, 1, fg, bg);            /* top half: new digit */
+                        lcd_text_half((uint8_t)(px + i * 14), py, shown[e][i], 2, 5, 0, fg, bg);    /* bottom half: old digit */
                     }
-                    copy_to_shown(e, t, 5);
+                    copy_to_shown(e, t, 4);
                     flip_mask[p] = m; flip_wait[p] = 1;
                 }
             } else {
                 uint8_t i;                              /* finish the flap: the full new digits */
                 for (i = 0; i < 4; i++) if (flip_mask[p] & (1 << i)) {
                     char c[2]; c[0] = shown[e][i]; c[1] = 0;
-                    lcd_text((uint8_t)(px + i * 14), py, c, 2, 4, fg, bg);
+                    lcd_text((uint8_t)(px + i * 14), py, c, 2, 5, fg, bg);
                 }
                 flip_wait[p] = 0; flip_mask[p] = 0;
             }
@@ -457,22 +459,44 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    {                                                /* part == 3: the charge bar */
+    {                                                /* part == 3: the charge level painted as the cell's background */
         uint16_t mv = cal_port_mv(s->v[p]);
         uint16_t tg = cal_port_mv(s->tgt);
-        uint16_t c = bar_color(mv);
+        uint16_t c = 0;
         uint8_t w;
         if (tg <= 3000 || mv <= 3000) w = 0;
         else {
-            uint32_t num = (uint32_t)(mv - 3000) * UI_BAR_W;
+            uint32_t num = (uint32_t)(mv - 3000) * UI_CELL_W;       /* full cell width at the target */
             num /= (uint16_t)(tg - 3000);
-            w = num > UI_BAR_W ? UI_BAR_W : (uint8_t)num;
+            w = num > UI_CELL_W ? UI_CELL_W : (uint8_t)num;
         }
-        if (bar_w[p] == w && bar_c[p] == c) return;
-        bar_w[p] = w; bar_c[p] = c;
-        lcd_fill((uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_BY), UI_BAR_W, UI_BAR_H, th(R_BG));
-        if (w) lcd_fill((uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_BY), w, UI_BAR_H, c);
+        if (w) c = mix565(bar_color(mv), bg, 150);      /* a tint of the zone colour, so the text stays readable */
+        if (fill_w[p] == w && fill_c[p] == c) return;
+        fill_w[p] = w; fill_c[p] = c;
+        box_draw(3 + p, bg);                            /* repaint the cell; its text comes back in the next passes */
     }
+}
+
+/* like show(), but with `gap` px between the character cells */
+static uint8_t show_wide(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint8_t gap,
+                         uint16_t fg, uint16_t bg, const char *s) REENT
+{
+    uint8_t i, first, last, n = slen(s);
+    if (n > max) n = max;
+    if (*was_fg != fg) { *was_fg = fg; was[0] = 0; }
+    first = 0;
+    while (first < n && was[first] == s[first]) first++;
+    if (first == n && was[n] == 0) return 0;
+    last = n;
+    if (slen(was) == n) while (last > first && was[last - 1] == s[last - 1]) last--;
+    for (i = first; i < last; i++) {
+        char c[2];
+        c[0] = s[i]; c[1] = 0;
+        lcd_text((uint8_t)(x + i * (6 * sx + gap)), y, c, sx, sy, fg, bg);
+    }
+    for (i = 0; i < n; i++) was[i] = s[i];
+    was[n] = 0;
+    return 1;
 }
 
 static char XD dbg_shown[DBG_ROWS][DBG_COLS + 1];
@@ -488,7 +512,8 @@ void ui_text_enter(void) REENT
 void ui_text_row(uint8_t row, const char *text, uint16_t color) REENT
 {
     if (row >= DBG_ROWS) return;
-    show(dbg_shown[row], &dbg_col[row], DBG_COLS, 42, (uint8_t)(row * 24), 1, 3, color, th(R_BG), text);
+    /* 26 characters, 6 px wide + 3 px gap: 231 px wide, centred at x = 4; 10 rows of 24 px fill the 240 px height */
+    show_wide(dbg_shown[row], &dbg_col[row], DBG_COLS, 4, (uint8_t)(row * 24), 1, 3, 3, color, th(R_BG), text);
 }
 
 /* Every REFRESH_EVERY-th step the element is redrawn even if it did not change: a glitch that corrupted a few pixels would

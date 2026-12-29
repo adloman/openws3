@@ -23,11 +23,8 @@
 #define UI_CELL_H       96
 #define UI_CELL_TX      4
 #define UI_CELL_NY      2        /* port number at the top */
-#define UI_CELL_VY      27       /* voltage digits */
-#define UI_CELL_IY      68       /* status / current line */
-#define UI_CELL_BY      86       /* charge bar */
-#define UI_BAR_W        70
-#define UI_BAR_H        8
+#define UI_CELL_VY      27       /* voltage digits (2x5; the V is small at the bottom) */
+#define UI_CELL_IY      70       /* status / current line */
 #define UI_FRAME        3        /* port settings mode: the frame round the selected cell */
 
 /* RGB565 */

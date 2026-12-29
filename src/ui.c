@@ -50,7 +50,7 @@ static void draw_span(uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, const char *
     lcd_text((uint8_t)(x + d_first * 6 * sx), y, part, sx, sy, fg, bg);
 }
 
-/* centre `text` on the 160 px wide screen at scale sx,sy */
+/* centre `text` on the 240 px wide screen at scale sx,sy */
 static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg)
 {
     uint8_t w = (uint8_t)(slen(text) * 6 * sx);
@@ -68,11 +68,11 @@ static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16
 void ui_splash(void)
 {
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
-    lcd_fill(0, 14, LCD_PX_W, 3, th(R_BAD));
-    lcd_fill(0, 63, LCD_PX_W, 3, th(R_BAD));
-    centered(24, "OPENWS3", 2, 2, th(R_TEXT), th(R_BG));
-    centered(44, "OPEN FW FOR WHOOPSTOR V3", 1, 1, th(R_INFO), th(R_BG));
-    centered(54, "V" STR(FW_MAJOR) "." STR(FW_MINOR) FW_STAGE " " FW_BUILD_STR, 1, 1, th(R_DIM), th(R_BG));
+    lcd_fill(0, 48, LCD_PX_W, 4, th(R_BAD));
+    lcd_fill(0, 188, LCD_PX_W, 4, th(R_BAD));
+    centered(76, "OPENWS3", 3, 3, th(R_TEXT), th(R_BG));
+    centered(136, "OPEN FW FOR WHOOPSTOR V3", 1, 2, th(R_INFO), th(R_BG));
+    centered(160, "V" STR(FW_MAJOR) "." STR(FW_MINOR) FW_STAGE " " FW_BUILD_STR, 1, 2, th(R_DIM), th(R_BG));
 }
 
 static char XD mbig[8];                              /* the big line of the message on the screen, and its colour */
@@ -81,10 +81,10 @@ static uint16_t XD mbig_fg;
 void ui_message(uint8_t role, const char *title, const char *line2, const char *big, const char *small)
 {
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
-    centered(6, title, 1, 2, th(role), th(R_BG));
-    centered(28, line2, 1, 1, th(R_TEXT), th(R_BG));
-    if (big) { centered(42, big, 2, 2, th(R_WARN), th(R_BG)); scopy(mbig, big); mbig_fg = th(R_WARN); } else mbig[0] = 0;
-    if (small) centered(60, small, 1, 1, th(R_DIM), th(R_BG));
+    centered(60, title, 2, 3, th(role), th(R_BG));
+    centered(110, line2, 1, 2, th(R_TEXT), th(R_BG));
+    if (big) { centered(140, big, 2, 3, th(R_WARN), th(R_BG)); scopy(mbig, big); mbig_fg = th(R_WARN); } else mbig[0] = 0;
+    if (small) centered(184, small, 1, 2, th(R_DIM), th(R_BG));
 }
 
 /* The one rule for text: draw `s` (at most `max` characters) at x,y in fg on bg, only the characters that differ from `was`, the text
@@ -101,17 +101,17 @@ static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, u
     return 1;
 }
 
-static uint8_t put(uint8_t e, uint8_t x, uint8_t y, uint8_t sy, uint16_t fg, uint16_t bg, const char *s)
+static uint8_t put(uint8_t e, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s)
 {
-    return show(shown[e], &shown_fg[e], 7, x, y, 1, sy, fg, bg, s);
+    return show(shown[e], &shown_fg[e], 7, x, y, sx, sy, fg, bg, s);
 }
 
 /* The big line is drawn again in place, only the characters that changed: clearing it first would flash it. */
 void ui_message_big(const char *big)
 {
     uint8_t n = slen(big);
-    if (n != slen(mbig)) { lcd_fill(0, 42, LCD_PX_W, 16, th(R_BG)); mbig[0] = 0; }     /* another length: all of it */
-    show(mbig, &mbig_fg, 7, (uint8_t)((LCD_PX_W - n * 12) / 2), 42, 2, 2, th(R_WARN), th(R_BG), big);
+    if (n != slen(mbig)) { lcd_fill(0, 140, LCD_PX_W, 32, th(R_BG)); mbig[0] = 0; }     /* another length: all of it */
+    show(mbig, &mbig_fg, 7, (uint8_t)((LCD_PX_W - n * 12) / 2), 140, 2, 3, th(R_WARN), th(R_BG), big);
 }
 
 /* the same for a coloured square (a dot, a frame): true when it has to be drawn, in colour c */
@@ -137,7 +137,7 @@ static void box_draw(uint8_t b, uint16_t bg)
     lcd_fill(x, y, UI_BOX_W, UI_CELL_H, bg);
     lcd_fill(x + UI_BADGE_X, y + 2, UI_BADGE_W, UI_CELL_H - 4, th(R_BADGE0 + p));
     d[0] = (char)('1' + p); d[1] = 0;
-    lcd_text(x + UI_BADGE_X + 2, y + 6, d, 1, 2, th(R_BG), th(R_BADGE0 + p));
+    lcd_text(x + UI_BADGE_X + 2, (uint8_t)(y + (UI_CELL_H - 24) / 2), d, 1, 3, th(R_BG), th(R_BADGE0 + p));
     for (k = 0; k < 3; k++) shown[3 + p * 3 + k][0] = 0;
 }
 
@@ -209,14 +209,14 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
     } else fmt_v2(t, cal_port_mv(s->tgt));
     pad(t, 7);
     box(e, bg);
-    put(e, box_x(e) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY, 2, col, bg, t);
+    put(e, box_x(e) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY, 1, 3, col, bg, t);
 }
 
 /* "0.5A", the current a port charges at */
 static void amps1(char XD *t, uint8_t iu) { fmt_a1(t, cal_set_to_ma(iu)); }
 
-/* where the two text fields of a port cell sit, by part: the voltage (1x2), the line under it (1x1) */
-static const CODE struct { uint8_t dx, dy, sy; } FLD[2] = { { UI_CELL_VX, UI_CELL_VY, 2 }, { UI_CELL_IX, UI_CELL_IY, 1 } };
+/* where the two text fields of a port cell sit, by part: the voltage (2x3), the line under it (1x2) */
+static const CODE struct { uint8_t dx, dy, sx, sy; } FLD[2] = { { UI_CELL_VX, UI_CELL_VY, 2, 3 }, { UI_CELL_IX, UI_CELL_IY, 1, 2 } };
 
 /* One element of the screen: each branch decides the text t, its colour fg and the box colour bg, and the one put() at the end
  * draws it.  A dot or frame is not text: it is drawn by its branch, which returns. */
@@ -224,11 +224,12 @@ static void element(const ui_state_t *s, uint8_t e) REENT
 {
     static char XD t[10];                      /* external RAM: direct RAM is full */
     static uint8_t XD pick, count, ux;         /* the item of the port cell shown now; t holds a count, which takes its unit after it, there */
-    uint8_t k, p, part, x, y, st, off, full;
+    uint8_t k, p, part, x, y, st, off, full, sx;
     uint16_t fg, bg;
     if (e < 3) { header(s, e, t); return; }
     k = e - 3; p = k / 3; part = k % 3;
     x = box_x(p % 3); y = cell_y(p);
+    sx = FLD[part].sx;
     st = s->state[p]; off = s->set[p] == PV_OFF;
     full = !s->ps && st == PS_FULL;                  /* a full port's cell is tinted, so it shows from across the room */
     bg = full ? th(R_FULL) : th(R_BOX);
@@ -240,10 +241,12 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             if (edit) { uint8_t n; t[0] = '<'; n = slen(t); t[n] = '>'; t[n + 1] = 0; }
             pad(t, 6);
             fg = edit ? th(R_WARN) : off ? th(R_DIM) : th(R_TEXT);
+            sx = 1;                              /* "<1.3A>" is 6 characters: keep 1x so it fits the 78 px cell */
         } else if (part == 1) {
             scopy(t, off ? "OFF" : s->set[p] == PV_AUTO ? "AUTO" : "SET");
             pad(t, 5);
             fg = off || s->set[p] == PV_AUTO ? th(R_DIM) : th(R_INFO);
+            count = 0;                           /* do not carry a mAh unit from the main screen */
         } else {
             uint8_t f = p != s->sel ? 0 : !edit ? 1 : s->blink ? 2 : 3;      /* none, selected, editing (blinks) */
             uint16_t fc = f == 1 ? th(R_INFO) : f == 2 ? th(R_WARN) : th(R_BOX);
@@ -277,11 +280,11 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill(x + UI_DOT_X, y + UI_DOT_Y, UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    if (put(e, x + FLD[part].dx, y + FLD[part].dy, FLD[part].sy, fg, bg, t) && part == 1 && count) {
-        ux = (uint8_t)(x + FLD[1].dx + slen(t) * 6);                       /* the unit follows the number, then background to the end of the cell */
+    if (put(e, x + FLD[part].dx, y + FLD[part].dy, sx, FLD[part].sy, fg, bg, t) && part == 1 && count) {
+        ux = (uint8_t)(x + FLD[1].dx + slen(t) * 6 * FLD[1].sx);                       /* the unit follows the number, then background to the end of the cell */
         lcd_text(ux, y + FLD[1].dy, "MAH", 0, 1, fg, bg);
         ux = (uint8_t)(ux + 12);
-        if (ux < x + UI_BOX_W) lcd_fill(ux, y + FLD[1].dy, (uint8_t)(x + UI_BOX_W - ux), 8, bg);
+        if (ux < x + UI_BOX_W) lcd_fill(ux, y + FLD[1].dy, (uint8_t)(x + UI_BOX_W - ux), (uint8_t)(8 * FLD[1].sy), bg);
     }
 }
 
@@ -298,7 +301,7 @@ void ui_text_enter(void)
 void ui_text_row(uint8_t row, const char *text, uint16_t color)
 {
     if (row >= DBG_ROWS) return;
-    show(dbg_shown[row], &dbg_col[row], DBG_COLS, 0, (uint8_t)(row * 8), 1, 1, color, th(R_BG), text);
+    show(dbg_shown[row], &dbg_col[row], DBG_COLS, 42, (uint8_t)(20 + row * 16), 1, 2, color, th(R_BG), text);
 }
 
 /* Every REFRESH_EVERY-th step the element is redrawn even if it did not change: a glitch that corrupted a few pixels would

@@ -1,7 +1,7 @@
 /*
- * ST7735S driver.  Wiring: SDA P3.5, SCL P3.7, CS P4.1, DC P5.1, RST P5.0.
- * Init values for the panel.
- * CASET = screen x (0..159), RASET = screen y + 24, MADCTL 0xA8.
+ * ST7789V driver, 240x240, RGB565, bit-banged SPI.
+ * Wiring: SDA P3.5, SCL P3.7, CS P4.1, DC P5.1, RST P5.0.
+ * CASET = screen x (0..239), RASET = screen y (0..239).
  */
 #include "lcd.h"
 #include "hal.h"
@@ -12,6 +12,14 @@ __sbit __at (0xB7) SCL;
 __sbit __at (0xC1) CS;
 __sbit __at (0xC9) DC;
 __sbit __at (0xC8) RST;
+
+/* MADCTL bits: MY 0x80, MX 0x40, MV 0x20, ML 0x10, BGR 0x08, MH 0x04.
+ * 0x00 = portrait, top-left origin.  If the picture is rotated 90/180/270 degrees,
+ * set 0x60 / 0xC0 / 0xA0.  Add 0x08 if red and blue are swapped. */
+#define LCD_MADCTL 0x00
+/* ST7789 IPS panels usually need the display inversion on.  If the picture looks
+ * like a photographic negative, set this to 0. */
+#define LCD_INVON 1
 
 /* Shift one byte out, MSB first.  CS is held by the caller (low for a whole command + pixel run).
  * Hand-written: the C version cost ~330 clocks per byte in the large model (a full-screen fill took 0.8 s).
@@ -53,33 +61,40 @@ static void cmd_args(uint8_t c, const __code uint8_t *a, uint8_t n)
 /* open a pixel window and leave CS low; the caller streams pixels, then raises CS */
 static void window(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
 {
-    uint8_t x1 = x + w - 1, y0 = y + 24, y1 = y + h - 1 + 24;
+    uint8_t x1 = x + w - 1, y1 = y + h - 1;
     CS = 0;
     cmd(0x2A); tx(0); tx(x); tx(0); tx(x1);
-    cmd(0x2B); tx(0); tx(y0); tx(0); tx(y1);
+    cmd(0x2B); tx(0); tx(y); tx(0); tx(y1);
     cmd(0x2C);
 }
 
-static const __code uint8_t i_b1[] = { 0x05, 0x3C, 0x3C };
-static const __code uint8_t i_b3[] = { 0x05, 0x3C, 0x3C, 0x05, 0x3C, 0x3C };
-static const __code uint8_t i_c0[] = { 0x0E, 0x0E, 0x04 };
-static const __code uint8_t i_c2[] = { 0x0D, 0x00 };
-static const __code uint8_t i_c3[] = { 0x8D, 0x2A };
-static const __code uint8_t i_c4[] = { 0x8D, 0xEE };
-static const __code uint8_t i_e0[] = { 0x05, 0x1A, 0x0B, 0x15, 0x3D, 0x38, 0x2E, 0x30, 0x2D, 0x28, 0x30, 0x3B, 0x00, 0x01, 0x02, 0x10 };
-static const __code uint8_t i_e1[] = { 0x05, 0x1A, 0x0B, 0x15, 0x36, 0x2E, 0x28, 0x2B, 0x2B, 0x28, 0x30, 0x3B, 0x00, 0x01, 0x02, 0x10 };
-static const __code uint8_t i_b4 = 0x03, i_c1 = 0xC0, i_c5 = 0x04, i_36 = 0xA8, i_3a = 0x05;
+/* ST7789V register settings for a common 1.54" 240x240 panel */
+static const __code uint8_t i_b2[] = { 0x0C, 0x0C, 0x00, 0x33, 0x33 };
+static const __code uint8_t i_b7 = 0x35, i_bb = 0x19, i_c0 = 0x2C;
+static const __code uint8_t i_c2 = 0x01, i_c3 = 0x12, i_c4 = 0x20, i_c6 = 0x0F;
+static const __code uint8_t i_d0[] = { 0xA4, 0xA1 };
+static const __code uint8_t i_e0[] = { 0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B, 0x3F, 0x54, 0x4C, 0x18, 0x0D, 0x0B, 0x1F, 0x23 };
+static const __code uint8_t i_e1[] = { 0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C, 0x3F, 0x44, 0x51, 0x2F, 0x1F, 0x1F, 0x20, 0x23 };
+static const __code uint8_t i_36 = LCD_MADCTL, i_3a = 0x55;
 
 /* every register setting the panel needs, except reset / sleep-out / display-on / the picture itself */
 static void config(void)
 {
-    cmd_args(0xB1, i_b1, 3); cmd_args(0xB2, i_b1, 3); cmd_args(0xB3, i_b3, 6);
-    cmd_args(0xB4, &i_b4, 1);
-    cmd_args(0xC0, i_c0, 3); cmd_args(0xC1, &i_c1, 1); cmd_args(0xC2, i_c2, 2);
-    cmd_args(0xC3, i_c3, 2); cmd_args(0xC4, i_c4, 2); cmd_args(0xC5, &i_c5, 1);
-    cmd_args(0x36, &i_36, 1);                        /* landscape */
-    cmd_args(0x3A, &i_3a, 1);                        /* RGB565 */
-    cmd_args(0xE0, i_e0, 16); cmd_args(0xE1, i_e1, 16);
+    cmd_args(0x36, &i_36, 1);                        /* MADCTL: orientation */
+    cmd_args(0x3A, &i_3a, 1);                        /* 16-bit RGB565 */
+    cmd_args(0xB2, i_b2, 5);                         /* porch control */
+    cmd_args(0xB7, &i_b7, 1);                        /* gate control */
+    cmd_args(0xBB, &i_bb, 1);                        /* VCOM setting */
+    cmd_args(0xC0, &i_c0, 1);                        /* LCM control */
+    cmd_args(0xC2, &i_c2, 1);                        /* VDV and VRH enable */
+    cmd_args(0xC3, &i_c3, 1);                        /* VRH set */
+    cmd_args(0xC4, &i_c4, 1);                        /* VDV set */
+    cmd_args(0xC6, &i_c6, 1);                        /* frame rate control */
+    cmd_args(0xD0, i_d0, 2);                         /* power control */
+    cmd_args(0xE0, i_e0, 14);                        /* positive gamma */
+    cmd_args(0xE1, i_e1, 14);                        /* negative gamma */
+    CS = 0; cmd(LCD_INVON ? 0x21 : 0x20); CS = 1;   /* display inversion on/off */
+    CS = 0; cmd(0x13); CS = 1;                       /* normal display mode */
 }
 
 void lcd_init(void)

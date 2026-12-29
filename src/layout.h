@@ -1,27 +1,27 @@
-/* Screen layout (160x80 landscape).  Plain numeric literals on purpose: other tools parse this file. */
+/* Screen layout (240x240).  Plain numeric literals on purpose: other tools parse this file. */
 #ifndef LAYOUT_H
 #define LAYOUT_H
 
 /* three header boxes: set current | input voltage | target voltage */
 #define UI_BOX_X0       1
-#define UI_BOX_PITCH    53
-#define UI_BOX_W        52
+#define UI_BOX_PITCH    80
+#define UI_BOX_W        78
 #define UI_HDR_Y        0
-#define UI_HDR_H        20
-#define UI_HDR_TX       8        /* text origin inside the box */
-#define UI_HDR_TY       2
+#define UI_HDR_H        30
+#define UI_HDR_TX       9
+#define UI_HDR_TY       3
 
 /* 3 x 2 port cells */
-#define UI_CELL_Y0      22
-#define UI_CELL_PITCH_Y 29
-#define UI_CELL_H       28
-#define UI_BADGE_X      2        /* port-number badge inside the cell */
-#define UI_BADGE_W      9
-#define UI_CELL_VX      14       /* voltage text, stretched 1x2 */
-#define UI_CELL_VY      2
-#define UI_CELL_IX      14       /* current text, 1x1 */
-#define UI_CELL_IY      19
-#define UI_FRAME        2        /* port settings mode: the frame round the selected cell */
+#define UI_CELL_Y0      34
+#define UI_CELL_PITCH_Y 103
+#define UI_CELL_H       100
+#define UI_BADGE_X      2
+#define UI_BADGE_W      12
+#define UI_CELL_VX      16
+#define UI_CELL_VY      20
+#define UI_CELL_IX      16
+#define UI_CELL_IY      64
+#define UI_FRAME        3        /* port settings mode: the frame round the selected cell */
 
 /* RGB565 */
 #define UI_C_BG         0x0000
@@ -41,8 +41,8 @@
 #define UI_C_FULLTX     0xFFFF
 /* per-port state dot, index = PS_* (idle probe charge rest full bleed fault wait) */
 #define UI_C_DOT        { 0x2104, 0xFFE0, 0xF800, 0xFD20, 0xFFFF, 0x041F, 0xF81F, 0xAFE5 }
-#define UI_DOT_X        44
-#define UI_DOT_Y        4
-#define UI_DOT_S        6
+#define UI_DOT_X        66
+#define UI_DOT_Y        16
+#define UI_DOT_S        8
 
 #endif

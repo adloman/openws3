@@ -1,10 +1,10 @@
-/* ST7735S 80x160 panel, used landscape 160x80, RGB565, bit-banged SPI.  No framebuffer (RAM is 8 KB). */
+/* ST7789V 240x240 panel, RGB565, bit-banged SPI.  No framebuffer (RAM is 8 KB). */
 #ifndef LCD_H
 #define LCD_H
 #include "compat.h"
 
-#define LCD_PX_W 160
-#define LCD_PX_H 80
+#define LCD_PX_W 240
+#define LCD_PX_H 240
 
 void lcd_init(void);
 void lcd_wake(void);              /* sleep-out; the panel wants 5 ms before lcd_reconfig */

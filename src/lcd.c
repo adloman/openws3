@@ -16,7 +16,7 @@ __sbit __at (0xC8) RST;
 /* MADCTL bits: MY 0x80, MX 0x40, MV 0x20, ML 0x10, BGR 0x08, MH 0x04.
  * 0x00 = portrait, top-left origin.  If the picture is rotated 90/180/270 degrees,
  * set 0x60 / 0xC0 / 0xA0.  Add 0x08 if red and blue are swapped. */
-#define LCD_MADCTL 0x00
+#define LCD_MADCTL 0x60
 /* ST7789 IPS panels usually need the display inversion on.  If the picture looks
  * like a photographic negative, set this to 0. */
 #define LCD_INVON 1

@@ -288,9 +288,19 @@ static uint8_t mixed(const ui_state_t *s)
     return 0;
 }
 
+static const char *alarm_text(uint8_t a)
+{
+    switch (a) {
+    case 1: return "VIN!";
+    case 2: return "VCC!";
+    case 3: return "RAIL!";
+    case 5: return "V LIMIT";
+    default: return "";
+    }
+}
+
 static void header(const ui_state_t *s, uint8_t e, char XD *t)
 {
-    static const CODE char *const ALARM[] = { "", "VIN!", "VCC!", "RAIL!", "", "V LIMIT" };   /* by STOP_* */
     uint16_t col = th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
     uint8_t n, avail, sx, u, first, last;
     uint16_t uc;
@@ -304,7 +314,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
         fmt_a1(t, cal_set_to_ma(s->iset));
         if (mixed(s)) { uint8_t m = slen(t); t[m] = '*'; t[m + 1] = 0; }
     } else if (e == 1) {
-        if (s->alarm) { scopy(t, ALARM[s->alarm]); col = th(R_WARN); }
+        if (s->alarm) { scopy(t, alarm_text(s->alarm)); col = th(R_WARN); }
         else if (s->usb_off && s->tphase) { scopy(t, "USB OFF"); col = th(R_GOOD); }   /* 1 s in 4 */
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
@@ -336,6 +346,19 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
 
 /* "0.5A", the current a port charges at */
 static void amps1(char XD *t, uint8_t iu) { fmt_a1(t, cal_set_to_ma(iu)); }
+
+static const char *status_name(uint8_t st)
+{
+    switch (st) {
+    case 1: return "TEST";
+    case 3: return "REST";
+    case 4: return "DONE";
+    case 5: return "BLEED";
+    case 6: return "ERR";
+    case 7: return "WAIT";
+    default: return "";
+    }
+}
 
 /* One element of the screen: each branch decides the text t, its colour fg and the box colour bg, and draws it.
  * parts per port: 0 voltage / settings value, 1 status, 2 dot (or the settings frame), 3 the charge bar. */
@@ -392,7 +415,6 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         return;
     }
     if (part == 1) {                                 /* the line under the voltage */
-        static const CODE char *const NAME[] = { "", "TEST", "", "REST", "DONE", "BLEED", "ERR", "WAIT" };   /* by PS_* */
         if (s->ps) {
             scopy(t, off ? "OFF" : s->set[p] == PV_AUTO ? "AUTO" : "SET");
             pad(t, 5);
@@ -410,7 +432,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         else if ((st == PS_CHARGE && pick == 1) || st == PS_IDLE) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = th(R_INFO); }
         else if (st == PS_CHARGE && s->parked[p]) { scopy(t, "LIMIT"); fg = th(R_WARN); }      /* waiting for room under a user limit */
         else if (st == PS_CHARGE) fmt_a2(t, cal_port_ma(s->i[p]));
-        else scopy(t, NAME[st]);
+        else scopy(t, status_name(st));
         if (!count) pad(t, 6);                  /* wide enough to cover the unit of a count that was there */
         if (put(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), 1, 2, fg, bg, t) && count) {
             ux = (uint8_t)(x + UI_CELL_TX + slen(t) * 6);                   /* the unit follows the number, then background to the end of the cell */

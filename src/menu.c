@@ -9,14 +9,45 @@
 /* items are numbered category by category; CAT_FIRST[c] .. CAT_FIRST[c + 1] - 1 belong to category c (diagnostics is an action, no items) */
 enum { IT_VOLT, IT_CURRENT, IT_ILIM, IT_VMIN, IT_VCUT, IT_LMODE, IT_SOUND, IT_THEME, IT_FLIP, IT_USBOFF, NITEMS };
 enum { CAT_CHARGE, CAT_LIMITS, CAT_PREFS, CAT_DIAG, NCATS };
-static const uint8_t CAT_FIRST[NCATS + 1] = { IT_VOLT, IT_ILIM, IT_SOUND, NITEMS, NITEMS };
+static uint8_t cat_first(uint8_t c)
+{
+    switch (c) {
+    case CAT_CHARGE: return IT_VOLT;
+    case CAT_LIMITS: return IT_ILIM;
+    case CAT_PREFS:  return IT_SOUND;
+    default:         return NITEMS;
+    }
+}
+
+static const char *cat_label(uint8_t c)
+{
+    switch (c) {
+    case CAT_CHARGE: return "CHARGING";
+    case CAT_LIMITS: return "LIMITS";
+    case CAT_PREFS:  return "PREFERENCES";
+    default:         return "DIAGNOSTICS";
+    }
+}
+
+static const char *item_label(uint8_t it)
+{
+    switch (it) {
+    case IT_VOLT:    return "VOLTAGE";
+    case IT_CURRENT: return "CURRENT";
+    case IT_ILIM:    return "MAX IN AMPS";
+    case IT_VMIN:    return "MIN IN VOLTS";
+    case IT_VCUT:    return "BELOW MIN";
+    case IT_LMODE:   return "REGULATION";
+    case IT_SOUND:   return "SOUND";
+    case IT_THEME:   return "THEME";
+    case IT_FLIP:    return "FLIP STYLE";
+    default:         return "DISABLE USB POWER";
+    }
+}
 
 static uint8_t XD level, cat, cursor, editing, backup, running;      /* level 0: the categories (cursor = category), 1: one category's items */
 static char XD rowtxt[ROW_COLS + 1];
 static char XD tmp[12];
-
-static const char *const CAT_LABEL[NCATS] = { "CHARGING", "LIMITS", "PREFERENCES", "DIAGNOSTICS" };
-static const char *const LABEL[NITEMS] = { "VOLTAGE", "CURRENT", "MAX IN AMPS", "MIN IN VOLTS", "BELOW MIN", "REGULATION", "SOUND", "THEME", "FLIP STYLE", "DISABLE USB POWER" };
 
 /* the setting each item edits, and the largest value of the plain choices (the current and the two limits step by their own rules) */
 static uint8_t XD *const CODE SLOT[NITEMS] = { &settings.volt, &settings.cur, &settings.ilim, &settings.vmin, &settings.vcut, &settings.lmode, &settings.sound, &settings.theme, &settings.flip, &settings.usb_off };
@@ -28,8 +59,8 @@ void menu_open(uint8_t run) { level = cat = cursor = 0; editing = 0; running = r
 void menu_context(uint8_t run) { running = run; }
 uint8_t menu_editing(void) { return editing; }
 
-static uint8_t count(void) { return level ? (uint8_t)(CAT_FIRST[cat + 1] - CAT_FIRST[cat]) : NCATS; }
-static uint8_t item(void) { return (uint8_t)(CAT_FIRST[cat] + cursor); }
+static uint8_t count(void) { return level ? (uint8_t)(cat_first((uint8_t)(cat + 1)) - cat_first(cat)) : NCATS; }
+static uint8_t item(void) { return (uint8_t)(cat_first(cat) + cursor); }
 
 static void step(uint8_t it, uint8_t up)
 {
@@ -103,14 +134,14 @@ const char *menu_text(uint8_t row)
 {
     rb_begin(rowtxt);
     if (row == 0) {
-        rb_str(level ? CAT_LABEL[cat] : "MENU");
+        rb_str(level ? cat_label(cat) : "MENU");
         rb_pad(12); rb_str(level ? "HOLD:BACK" : "HOLD:SAVE");
         rb_pad(ROW_COLS - 3); rb_num((uint32_t)cursor + 1, 0); rb_ch('/'); rb_num(count(), 0);
     } else if (row <= count()) {
         uint8_t i = (uint8_t)(row - 1);
         rb_ch(i != cursor ? ' ' : editing ? '*' : '>');
-        if (!level) rb_str(CAT_LABEL[i]);
-        else { rb_str(LABEL[CAT_FIRST[cat] + i]); rb_pad(13); value((uint8_t)(CAT_FIRST[cat] + i)); }
+        if (!level) rb_str(cat_label(i));
+        else { rb_str(item_label((uint8_t)(cat_first(cat) + i))); rb_pad(13); value((uint8_t)(cat_first(cat) + i)); }
     } else if (row < MENU_ROWS - 1) {
         /* empty */
     } else if (level && is_locked(item()) && !editing) {

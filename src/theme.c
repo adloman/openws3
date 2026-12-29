@@ -38,11 +38,21 @@ static const CODE palette_t PAL[TH_COUNT] = {
       { 0x2104, 0xFFE0, 0xF800, 0xFD20, 0xFFFF, 0x041F, 0xF81F, 0xAFE5 } },
 };
 
-static const char *const NAME[TH_COUNT] = { "CLASSIC", "CALM", "AMBER", "HIGH CONTRAST", "LIGHT", "LIGHT HC", "PAPER", "MIDNIGHT" };
-
 static uint8_t XD active;
 
 void th_set(uint8_t theme) { active = theme < TH_COUNT ? theme : TH_CLASSIC; }
 uint8_t th_get(void) { return active; }
 uint16_t th(uint8_t role) { return ((const CODE uint16_t *)&PAL[active])[role]; }
-const char *th_name(uint8_t theme) { return NAME[theme < TH_COUNT ? theme : TH_CLASSIC]; }
+const char *th_name(uint8_t theme)
+{
+    switch (theme) {
+    case TH_CALM:     return "CALM";
+    case TH_AMBER:    return "AMBER";
+    case TH_CONTRAST: return "HIGH CONTRAST";
+    case TH_LIGHT:    return "LIGHT";
+    case TH_LIGHT_HC: return "LIGHT HC";
+    case TH_PAPER:    return "PAPER";
+    case TH_MIDNIGHT: return "MIDNIGHT";
+    default:          return "CLASSIC";
+    }
+}

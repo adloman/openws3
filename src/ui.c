@@ -11,6 +11,8 @@
 #include "version.h"
 #include "version_build.h"
 
+#define THEME_SEG (th_get() >= TH_LIGHT)  /* LIGHT, LIGHT HC, STONE and MIDNIGHT draw digits in 7-segment style */
+
 #define NELEM (3 + NPORTS * 4)           /* 3 header boxes, then per port: voltage, status text, dot, bar */
 #define NBOX  (3 + NPORTS)               /* the 3 header boxes, then the port cells */
 
@@ -215,7 +217,9 @@ static void box_draw(uint8_t b, uint16_t bg) REENT
     lcd_fill(cell_x(p), cell_y(p), UI_CELL_W, UI_CELL_H, bg);
     if (fill_w[p]) lcd_fill(cell_x(p), cell_y(p), fill_w[p], UI_CELL_H, fill_c[p]);
     d[0] = (char)('1' + p); d[1] = 0;
+    lcd_font(THEME_SEG);
     lcd_text((uint8_t)(cell_x(p) + UI_CELL_TX), (uint8_t)(cell_y(p) + UI_CELL_NY), d, 2, 3, th(R_TEXT), bg);
+    lcd_font(0);
     for (k = 0; k < 4; k++) shown[3 + p * 4 + k][0] = 0;
     flip_wait[p] = 0;
     flip_mask[p] = 0;
@@ -316,12 +320,14 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
     if (first == n && shown[e][n] == 0) return;
     last = n;
     if (slen(shown[e]) == n) while (last > first && shown[e][last - 1] == t[last - 1]) last--;
+    lcd_font(THEME_SEG);
     for (; first < last; first++) {
         char c[2];
         c[0] = t[first]; c[1] = 0;
         lcd_text((uint8_t)(hdr_x(e) + UI_HDR_TX + first * (6 * sx + 2)), (uint8_t)(UI_HDR_Y + UI_HDR_TY), c, sx, 4,
                  (first == u) ? uc : col, bg);
     }
+    lcd_font(0);
     copy_to_shown(e, t, n);
 }
 
@@ -364,6 +370,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             if (edit) { uint8_t n2; t[0] = '<'; n2 = slen(t); t[n2] = '>'; t[n2 + 1] = 0; }
             pad(t, 6);
             fg = edit ? th(R_WARN) : off ? th(R_DIM) : th(R_TEXT);
+            lcd_font(0);
             show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_VY), t, 6, 1, 3, 1, fg, bg);
         } else {
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
@@ -373,25 +380,31 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             if (reset) { flip_wait[p] = 0; flip_mask[p] = 0; }
             if (!settings.flip || reset) {
                 /* digits at 2x5, the V small (1x2) at the bottom right; V is redrawn with the digits after a repaint */
+                lcd_font(THEME_SEG);
                 show_gap(e, px, py, t, 4, 2, 5, 2, fg, bg);
+                lcd_font(0);
                 if (reset) lcd_text((uint8_t)(px + 57), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
             } else if (!flip_wait[p]) {
                 uint8_t i, m = 0;
                 for (i = 0; i < 4; i++) if (shown[e][i] != t[i]) m |= (uint8_t)(1 << i);
                 if (m) {
+                    lcd_font(THEME_SEG);
                     for (i = 0; i < 4; i++) if (m & (1 << i)) {
                         lcd_text_half((uint8_t)(px + i * 14), py, t[i], 2, 5, 1, fg, bg);            /* top half: new digit */
                         lcd_text_half((uint8_t)(px + i * 14), py, shown[e][i], 2, 5, 0, fg, bg);    /* bottom half: old digit */
                     }
+                    lcd_font(0);
                     copy_to_shown(e, t, 4);
                     flip_mask[p] = m; flip_wait[p] = 1;
                 }
             } else {
                 uint8_t i;                              /* finish the flap: the full new digits */
+                lcd_font(THEME_SEG);
                 for (i = 0; i < 4; i++) if (flip_mask[p] & (1 << i)) {
                     char c[2]; c[0] = shown[e][i]; c[1] = 0;
                     lcd_text((uint8_t)(px + i * 14), py, c, 2, 5, fg, bg);
                 }
+                lcd_font(0);
                 flip_wait[p] = 0; flip_mask[p] = 0;
             }
         }

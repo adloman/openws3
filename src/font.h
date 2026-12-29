@@ -8,7 +8,9 @@
 #define FONT_H_PX  8
 #ifdef __SDCC
 extern const __code uint8_t font5x7[];
+extern const __code uint8_t font5x7seg[];     /* the same table with 7-segment digits */
 #else
 extern const uint8_t font5x7[];
+extern const uint8_t font5x7seg[];
 #endif
 #endif

@@ -49,6 +49,13 @@ static uint8_t is_light(uint16_t c) REENT
     return (uint16_t)(r * 2 + g * 3 + b * 2) > 150;
 }
 
+/* black or white, whichever is easier to read on bg (green and red status bars) */
+static uint16_t ink_on(uint16_t bg) REENT
+{
+    uint16_t r = (uint16_t)((bg >> 11) & 31), g = (uint16_t)((bg >> 5) & 63), b = (uint16_t)(bg & 31);
+    return (uint16_t)(r * 2u + g * 5u + b) > 50 ? 0x0000 : 0xFFFF;
+}
+
 /* a colour that stands out on bg and is not the colour of the digits (fg) */
 static uint16_t unit_color(uint16_t bg, uint16_t fg) REENT
 {
@@ -76,20 +83,21 @@ static uint8_t unit_pos(const char *t, uint8_t n) REENT
     return 0xFF;
 }
 
-/* the colour of the charge bar at a port voltage (mV):
- *   < 3.50 V red, < 3.85 V orange, 3.85..4.35 V pale green -> bright green, >= 4.35 V green */
-static uint16_t bar_color(uint16_t mv) REENT
+/* the charge-level colours: red < 3.50 V, amber at 3.85 V, yellow at 4.20 V, blue at 4.35 V */
+#define LVL_RED    0xF00C
+#define LVL_AMBER  0xFE6A
+#define LVL_YELLOW 0xFFA8
+#define LVL_BLUE   0x249F
+
+/* the colour of the charge bar at a port voltage (mV): a smooth gradient through the 4 reference colours,
+ * red below 3.50 V, amber at 3.85 V, yellow from 4.20 V, and blue only from 4.35 V */
+static uint16_t level_color(uint16_t mv) REENT
 {
-    if (mv < 3500) return th(R_BAD);
-    if (mv < 3850) return th(R_WARN);
-    {
-        uint16_t pale = mix565(th(R_GOOD), th(R_BG), 128);
-        uint8_t k;
-        if (mv < 4200) return pale;                     /* green from 3.85 V on */
-        if (mv >= 4350) return th(R_GOOD);
-        k = (uint8_t)((((uint16_t)(mv - 4200) * 255u) / 150u) & 0xE0);   /* 8 steps: fewer repaints */
-        return mix565(pale, th(R_GOOD), k);
-    }
+    if (mv <= 3500) return LVL_RED;
+    if (mv < 3850) return mix565(LVL_RED, LVL_AMBER, (uint8_t)(((uint16_t)(mv - 3500) * 186u) >> 8));
+    if (mv < 4200) return mix565(LVL_AMBER, LVL_YELLOW, (uint8_t)(((uint16_t)(mv - 3850) * 186u) >> 8));
+    if (mv < 4350) return LVL_YELLOW;                      /* keep yellow until 4.35 V, blue starts there */
+    return LVL_BLUE;
 }
 
 /* Only the characters that changed are drawn: at the bus rate a whole row takes ~13 ms, a 1x2 glyph ~1 ms.  diff() finds the span
@@ -212,7 +220,7 @@ static void box_draw(uint8_t b, uint16_t bg) REENT
     if (fill_w[p]) lcd_fill(cell_x(p), cell_y(p), fill_w[p], UI_CELL_H, fill_c[p]);
     d[0] = (char)('1' + p); d[1] = 0;
     lcd_font(THEME_SEG);
-    lcd_text((uint8_t)(cell_x(p) + UI_CELL_TX), (uint8_t)(cell_y(p) + UI_CELL_NY), d, 2, 3, th(R_TEXT), bg);
+    lcd_text((uint8_t)(cell_x(p) + UI_CELL_TX), (uint8_t)(cell_y(p) + UI_CELL_NY), d, 2, 3, th(R_BADGE0 + p), bg);
     lcd_font(0);
     for (k = 0; k < 4; k++) shown[3 + p * 4 + k][0] = 0;
 }
@@ -278,7 +286,7 @@ static const char *alarm_text(uint8_t a)
 
 static void header(const ui_state_t *s, uint8_t e, char XD *t)
 {
-    uint16_t col = th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
+    uint16_t col = th(R_TEXT), bg = (e == 1) ? th(R_HDRIN) : th(R_HDR);
     uint8_t n, avail, sx, u, first, last, k, bleed = 0;
     uint16_t uc;
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
@@ -296,7 +304,8 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
     for (k = 0; k < NPORTS; k++) if (s->state[k] == PS_BLEED) { bleed = 1; break; }
-    if (e == 1 && bleed) { bg = th(R_BAD); col = 0xFFFF; }      /* the input box turns red while a cell is discharging */
+    if (bleed) { bg = UI_C_TOP_DIS; col = ink_on(bg); }         /* red top bar while a cell is discharging */
+    else if (s->run) { bg = UI_C_TOP_CHG; col = ink_on(bg); }   /* green top bar while the charger is running */
     if (box_bg[e] != bg) box_draw(e, bg);
     n = slen(t);
     avail = (uint8_t)(hdr_w(e) - 2 * UI_HDR_TX);
@@ -308,7 +317,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
     }
     if (shown_fg[e] != col) { shown_fg[e] = col; shown[e][0] = 0; }
     u = unit_pos(t, n);
-    uc = unit_color(bg, col);
+    uc = (bleed || s->run) ? col : unit_color(bg, col);
     first = 0;
     while (first < n && shown[e][first] == t[first]) first++;
     if (first == n && shown[e][n] == 0) return;
@@ -443,7 +452,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             w = num > UI_CELL_W ? UI_CELL_W : (uint8_t)num;
         }
         w = (uint8_t)(w & 0xFE);                        /* 2 px steps: fewer cell repaints */
-        if (w) c = mix565(st == PS_BLEED ? th(R_BAD) : bar_color(mv), bg, 150);    /* red while discharging */
+        if (w) c = mix565(st == PS_BLEED ? th(R_BAD) : level_color(mv), bg, 150);   /* red while discharging */
         if (fill_w[p] == w && fill_c[p] == c) return;
         fill_w[p] = w; fill_c[p] = c;
         box_draw(3 + p, bg);                            /* repaint the cell; its text comes back in the next passes */

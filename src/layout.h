@@ -43,6 +43,8 @@
 #define UI_C_INFO       0xAFE5
 #define UI_C_FULL       0x0400   /* the cell of a full port, and the text and dot on it */
 #define UI_C_FULLTX     0xFFFF
+#define UI_C_TOP_CHG    0xA72A   /* header boxes while charging: the mockup's green */
+#define UI_C_TOP_DIS    0xB9A4   /* header boxes while a cell is discharging: the mockup's red */
 /* per-port state dot, index = PS_* (idle probe charge rest full bleed fault wait) */
 #define UI_C_DOT        { 0x2104, 0xFFE0, 0xF800, 0xFD20, 0xFFFF, 0xAFE5, 0xF81F, 0xAFE5 }
 #define UI_DOT_X        66

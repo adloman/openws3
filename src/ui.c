@@ -11,7 +11,7 @@
 #include "version.h"
 #include "version_build.h"
 
-#define THEME_SEG (th_get() >= TH_LIGHT)  /* LIGHT, LIGHT HC, STONE and MIDNIGHT draw digits in 7-segment style */
+#define THEME_SEG 1                      /* every theme draws digits in the 7-segment style */
 
 #define NELEM (3 + NPORTS * 4)           /* 3 header boxes, then per port: voltage, status text, dot, bar */
 #define NBOX  (3 + NPORTS)               /* the 3 header boxes, then the port cells */
@@ -26,8 +26,6 @@ static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
 static uint8_t XD fill_w[NPORTS];            /* the charge-level fill painted in the cell: width in px (0 = none) */
 static uint16_t XD fill_c[NPORTS];           /* its colour */
-static uint8_t XD flip_wait[NPORTS];         /* 1 = the next visit finishes the flap */
-static uint8_t XD flip_mask[NPORTS];         /* the digits that are mid-flap */
 
 static uint8_t hdr_x(uint8_t i) { return i == 0 ? UI_HDR_X0 : i == 1 ? UI_HDR_X1 : UI_HDR_X2; }
 static uint8_t hdr_w(uint8_t i) { return i == 0 ? UI_HDR_W0 : i == 1 ? UI_HDR_W1 : UI_HDR_W2; }
@@ -79,16 +77,17 @@ static uint8_t unit_pos(const char *t, uint8_t n) REENT
 }
 
 /* the colour of the charge bar at a port voltage (mV):
- *   < 3.50 V red, < 3.85 V orange, < 4.20 V yellow, 4.20..4.35 V pale green -> bright green, >= 4.35 V green */
+ *   < 3.50 V red, < 3.85 V orange, 3.85..4.35 V pale green -> bright green, >= 4.35 V green */
 static uint16_t bar_color(uint16_t mv) REENT
 {
     if (mv < 3500) return th(R_BAD);
     if (mv < 3850) return th(R_WARN);
-    if (mv < 4200) return th(R_WAIT);
-    if (mv >= 4350) return th(R_GOOD);
     {
         uint16_t pale = mix565(th(R_GOOD), th(R_BG), 128);
-        uint8_t k = (uint8_t)((((uint16_t)(mv - 4200) * 255u) / 150u) & 0xE0);   /* 8 steps: fewer repaints */
+        uint8_t k;
+        if (mv < 4200) return pale;                     /* green from 3.85 V on */
+        if (mv >= 4350) return th(R_GOOD);
+        k = (uint8_t)((((uint16_t)(mv - 4200) * 255u) / 150u) & 0xE0);   /* 8 steps: fewer repaints */
         return mix565(pale, th(R_GOOD), k);
     }
 }
@@ -160,11 +159,6 @@ static uint8_t show(char XD *was, uint16_t XD *was_fg, uint8_t max, uint8_t x, u
     return 1;
 }
 
-static uint8_t put(uint8_t e, uint8_t x, uint8_t y, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg, const char *s) REENT
-{
-    return show(shown[e], &shown_fg[e], 7, x, y, sx, sy, fg, bg, s);
-}
-
 /* The big line is drawn again in place, only the characters that changed: clearing it first would flash it. */
 void ui_message_big(const char *big) REENT
 {
@@ -221,15 +215,13 @@ static void box_draw(uint8_t b, uint16_t bg) REENT
     lcd_text((uint8_t)(cell_x(p) + UI_CELL_TX), (uint8_t)(cell_y(p) + UI_CELL_NY), d, 2, 3, th(R_TEXT), bg);
     lcd_font(0);
     for (k = 0; k < 4; k++) shown[3 + p * 4 + k][0] = 0;
-    flip_wait[p] = 0;
-    flip_mask[p] = 0;
 }
 
 void ui_main_init(void) REENT
 {
     uint8_t b, p;
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
-    for (p = 0; p < NPORTS; p++) { fill_w[p] = 0; fill_c[p] = 0; flip_wait[p] = 0; flip_mask[p] = 0; }
+    for (p = 0; p < NPORTS; p++) { fill_w[p] = 0; fill_c[p] = 0; }
     for (b = 0; b < NBOX; b++) box_draw(b, th(R_BOX));
     for (b = 0; b < 3; b++) { hdr_sx[b] = 0; hdr_len[b] = 0; }
     next_el = 0;
@@ -287,7 +279,7 @@ static const char *alarm_text(uint8_t a)
 static void header(const ui_state_t *s, uint8_t e, char XD *t)
 {
     uint16_t col = th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
-    uint8_t n, avail, sx, u, first, last;
+    uint8_t n, avail, sx, u, first, last, k, bleed = 0;
     uint16_t uc;
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
         if (e == 0) scopy(t, "PORTS");
@@ -303,6 +295,8 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
         else if (s->usb_off && s->tphase) { scopy(t, "USB OFF"); col = th(R_GOOD); }   /* 1 s in 4 */
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
+    for (k = 0; k < NPORTS; k++) if (s->state[k] == PS_BLEED) { bleed = 1; break; }
+    if (e == 1 && bleed) { bg = th(R_BAD); col = 0xFFFF; }      /* the input box turns red while a cell is discharging */
     if (box_bg[e] != bg) box_draw(e, bg);
     n = slen(t);
     avail = (uint8_t)(hdr_w(e) - 2 * UI_HDR_TX);
@@ -377,36 +371,11 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             fmt_v2(t, cal_port_mv(s->v[p]));
             fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
             reset = (uint8_t)(shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 4);
-            if (reset) { flip_wait[p] = 0; flip_mask[p] = 0; }
-            if (!settings.flip || reset) {
-                /* digits at 2x5, the V small (1x2) at the bottom right; V is redrawn with the digits after a repaint */
-                lcd_font(THEME_SEG);
-                show_gap(e, px, py, t, 4, 2, 5, 2, fg, bg);
-                lcd_font(0);
-                if (reset) lcd_text((uint8_t)(px + 57), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
-            } else if (!flip_wait[p]) {
-                uint8_t i, m = 0;
-                for (i = 0; i < 4; i++) if (shown[e][i] != t[i]) m |= (uint8_t)(1 << i);
-                if (m) {
-                    lcd_font(THEME_SEG);
-                    for (i = 0; i < 4; i++) if (m & (1 << i)) {
-                        lcd_text_half((uint8_t)(px + i * 14), py, t[i], 2, 5, 1, fg, bg);            /* top half: new digit */
-                        lcd_text_half((uint8_t)(px + i * 14), py, shown[e][i], 2, 5, 0, fg, bg);    /* bottom half: old digit */
-                    }
-                    lcd_font(0);
-                    copy_to_shown(e, t, 4);
-                    flip_mask[p] = m; flip_wait[p] = 1;
-                }
-            } else {
-                uint8_t i;                              /* finish the flap: the full new digits */
-                lcd_font(THEME_SEG);
-                for (i = 0; i < 4; i++) if (flip_mask[p] & (1 << i)) {
-                    char c[2]; c[0] = shown[e][i]; c[1] = 0;
-                    lcd_text((uint8_t)(px + i * 14), py, c, 2, 5, fg, bg);
-                }
-                lcd_font(0);
-                flip_wait[p] = 0; flip_mask[p] = 0;
-            }
+            lcd_font(THEME_SEG);
+            show_gap(e, px, py, t, 4, 2, 5, 4, fg, bg);      /* 4 px between the digits */
+            lcd_font(0);
+            /* the V (1x2) sits at the right wall, at the bottom */
+            if (reset) lcd_text((uint8_t)(px + 66), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
         }
         return;
     }
@@ -415,7 +384,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             scopy(t, off ? "OFF" : s->set[p] == PV_AUTO ? "AUTO" : "SET");
             pad(t, 5);
             fg = off || s->set[p] == PV_AUTO ? th(R_DIM) : th(R_INFO);
-            put(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), 1, 2, fg, bg, t);
+            show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), t, 5, 1, 3, 2, fg, bg);
             return;
         }
         fg = status_color(st);
@@ -429,13 +398,20 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         else if (st == PS_CHARGE && s->parked[p]) { scopy(t, "LIMIT"); fg = th(R_WARN); }      /* waiting for room under a user limit */
         else if (st == PS_CHARGE) fmt_a2(t, cal_port_ma(s->i[p]));
         else scopy(t, status_name(st));
-        if (!count) pad(t, 6);                  /* wide enough to cover the unit of a count that was there */
-        if (put(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), 1, 2, fg, bg, t) && count) {
-            ux = (uint8_t)(x + UI_CELL_TX + slen(t) * 6);                   /* the unit follows the number, then background to the end of the cell */
-            lcd_text(ux, (uint8_t)(y + UI_CELL_IY), "MAH", 0, 1, fg, bg);
-            ux = (uint8_t)(ux + 12);
-            if (ux < x + UI_CELL_W - UI_CELL_TX)
-                lcd_fill(ux, (uint8_t)(y + UI_CELL_IY), (uint8_t)(x + UI_CELL_W - UI_CELL_TX - ux), 16, bg);
+        if (!count) pad(t, 6);
+        {
+            uint8_t n2 = slen(t);
+            if (n2 > 6) n2 = 6;
+            /* 1x3 with 2 px between the characters; clear the line first when it changes, so nothing of the previous item stays */
+            if (shown_fg[e] != fg || diff(shown[e], t, n2)) {
+                lcd_fill((uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), (uint8_t)(UI_CELL_W - 2 * UI_CELL_TX), 24, bg);
+                shown[e][0] = 0;
+                show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_IY), t, 6, 1, 3, 2, fg, bg);
+                if (count) {
+                    ux = (uint8_t)(x + UI_CELL_TX + slen(t) * 8);
+                    lcd_text(ux, (uint8_t)(y + UI_CELL_IY + 15), "MAH", 0, 1, fg, bg);     /* the small unit, on the baseline */
+                }
+            }
         }
         return;
     }
@@ -450,6 +426,8 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         st &= 7;
         fg = th(R_DOT0 + st);
         if (st == PS_FAULT && !s->blink) fg = bg;              /* errors blink */
+        if (st == PS_BLEED) fg = th(R_BAD);                    /* red while discharging */
+        if (st == PS_FULL) fg = s->blink ? th(R_GOOD) : th(R_FULLTX);   /* pulsing when charged */
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
@@ -465,7 +443,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             w = num > UI_CELL_W ? UI_CELL_W : (uint8_t)num;
         }
         w = (uint8_t)(w & 0xFE);                        /* 2 px steps: fewer cell repaints */
-        if (w) c = mix565(bar_color(mv), bg, 150);      /* a tint of the zone colour, so the text stays readable */
+        if (w) c = mix565(st == PS_BLEED ? th(R_BAD) : bar_color(mv), bg, 150);    /* red while discharging */
         if (fill_w[p] == w && fill_c[p] == c) return;
         fill_w[p] = w; fill_c[p] = c;
         box_draw(3 + p, bg);                            /* repaint the cell; its text comes back in the next passes */

@@ -117,7 +117,9 @@ static void value(uint8_t it)
     case IT_CURRENT: fmt_a1(tmp, cal_set_to_ma(v)); break;
     case IT_SOUND:   s = v ? "ON" : "OFF"; break;
     case IT_THEME:   s = th_name(v); break;
-    case IT_FONT:    s = v == FONT_PLAIN ? "PLAIN" : v == FONT_BOLD ? "BOLD" : "7-SEG"; break;
+    case IT_FONT:    s = v == FONT_PLAIN ? "PLAIN" : v == FONT_SEG ? "7-SEG" : v == FONT_BOLD ? "BOLD" :
+                           v == FONT_BANGERS ? "BANGERS" : v == FONT_BUNGEE ? "BUNGEE" :
+                           v == FONT_SHADOW ? "SHADOW" : "GLORIA"; break;
     case IT_USBOFF:  s = v ? "YES" : "NO"; break;
     case IT_ILIM:    if (v) fmt_a1(tmp, (uint16_t)(v * 100u)); else s = "OFF"; break;
     case IT_VMIN:

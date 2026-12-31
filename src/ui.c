@@ -21,6 +21,7 @@
 static char    XD shown[NELEM][8];
 static uint16_t XD shown_fg[NELEM];
 static uint16_t XD box_bg[NBOX];
+static uint8_t XD hdr_big[3];                /* the header box is drawn with a big Google font */
 static uint16_t XD rocket_pos[NPORTS];        /* the charging rocket: position round the cell border */
 static uint8_t XD rocket_on[NPORTS];          /* whether the rocket is painted for this port */
 static uint8_t XD next_el;
@@ -54,6 +55,25 @@ static uint16_t unit_color(uint16_t bg, uint16_t fg) REENT
     uint16_t c = is_light(bg) ? 0x0000 : 0xFFFF;
     if (c == fg) c = th(R_DIM);
     return c;
+}
+
+/* the four Google-font digit sets: big_id() = font index 0..3, 0xFF = not a big font; big_ci() = glyph index, 0xFF = unsupported */
+static uint8_t big_id(void) REENT
+{
+    return settings.font >= FONT_BANGERS ? (uint8_t)(settings.font - FONT_BANGERS) : 0xFF;
+}
+static uint8_t big_ci(char c) REENT
+{
+    if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
+    switch (c) {
+    case '.': return 10;
+    case 'A': return 11;
+    case 'V': return 12;
+    case '*': return 13;
+    case 'O': return 14;
+    case 'K': return 15;
+    default: return 0xFF;
+    }
 }
 
 /* the index of the unit (A or V) of a formatted value, 0xFF = none */
@@ -188,7 +208,7 @@ void ui_main_init(void) REENT
     uint8_t b;
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
     for (b = 0; b < NBOX; b++) box_draw(b, th(R_BOX));
-    for (b = 0; b < 3; b++) { hdr_sx[b] = 0; hdr_len[b] = 0; }
+    for (b = 0; b < 3; b++) { hdr_sx[b] = 0; hdr_len[b] = 0; hdr_big[b] = 0; }
     next_el = 0;
 }
 
@@ -233,7 +253,7 @@ static const CODE char RKT_LT[12][21] = {
 #define RKT_PA 57
 #define RKT_PB 73
 #define RKT_P 260
-#define RKT_STEP 6
+#define RKT_STEP 10
 static uint8_t rocket_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
 {
     uint8_t cx, cy, o;
@@ -301,7 +321,8 @@ static const char *alarm_text(uint8_t a)
 
 static void header(const ui_state_t *s, uint8_t e, char XD *t)
 {
-    uint16_t col = th(R_TEXT), bg = (e == 1) ? th(R_HDRIN) : th(R_HDR);
+    uint16_t col = th(R_TEXT);
+    uint16_t bg = (e == 1) ? th(R_HDRIN) : (e == 2 && cal_port_mv(s->tgt) < 4000) ? th(R_BAD) : th(R_HDR);   /* storage target: right box red */
     uint8_t n, avail, sx, u, first, last;
     uint16_t uc;
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
@@ -321,6 +342,27 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
     col = th(R_TEXT);                                          /* white letters in the grey/red header blocks */
     if (box_bg[e] != bg) box_draw(e, bg);
     n = slen(t);
+    {                                                    /* big Google font: all characters must be supported */
+        uint8_t bid = big_id(), i, ok = bid != 0xFF, chg;
+        if (ok) for (i = 0; i < n; i++) if (big_ci(t[i]) == 0xFF) { ok = 0; break; }
+        if (ok) {
+            chg = (uint8_t)(hdr_big[e] != 1 || shown[e][n] != 0);
+            for (i = 0; i < n && !chg; i++) if (shown[e][i] != t[i]) chg = 1;
+            if (chg) {
+                lcd_fill((uint8_t)(hdr_x(e) + 1), (uint8_t)(UI_HDR_Y + 1), (uint8_t)(hdr_w(e) - 2), (uint8_t)(UI_HDR_H - 2), bg);
+                for (i = 0; i < n; i++)
+                    lcd_big((uint8_t)(hdr_x(e) + 1 + i * 14), (uint8_t)(UI_HDR_Y + 10), 1, bid, big_ci(t[i]), th(R_TEXT), bg);
+                copy_to_shown(e, t, n);
+                shown_fg[e] = th(R_TEXT);
+                hdr_big[e] = 1;
+            }
+            return;
+        }
+        if (hdr_big[e]) {                                /* back to the 5x7 header: clear and redraw */
+            lcd_fill((uint8_t)(hdr_x(e) + 1), (uint8_t)(UI_HDR_Y + 1), (uint8_t)(hdr_w(e) - 2), (uint8_t)(UI_HDR_H - 2), bg);
+            hdr_big[e] = 0; shown[e][0] = 0; hdr_sx[e] = 0; hdr_len[e] = 0;
+        }
+    }
     avail = (uint8_t)(hdr_w(e) - 2 * UI_HDR_TX);
     sx = (n <= (uint8_t)((avail + 2) / 14)) ? 2 : 1;        /* 2x4 with a 2 px gap, else 1x4 */
     if (hdr_sx[e] != sx || hdr_len[e] != n) {
@@ -369,7 +411,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
 {
     static char XD t[10];                      /* external RAM: direct RAM is full */
     static uint8_t XD pick, count, ux;         /* the item of the port cell shown now */
-    uint8_t k, p, part, x, y, st, off, full, reset;
+    uint8_t k, p, part, x, y, st, off, full, reset, i;
     uint16_t fg, bg;
     if (e < 3) { header(s, e, t); return; }
     k = e - 3; p = k / 4; part = k % 4;
@@ -377,7 +419,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     st = s->state[p]; off = s->set[p] == PV_OFF;
     full = !s->ps && st == PS_FULL;                  /* a full port's cell is coloured, so it shows from across the room */
     if (s->ps) bg = th(R_BOX);
-    else if (full) bg = cal_port_mv(s->tgt) >= 4300 ? th(R_GOOD) : th(R_WARN);   /* 4.35 V green (+ OK), 4.20 V orange */
+    else if (full) bg = cal_port_mv(s->tgt) < 4000 ? 0xFC60 : cal_port_mv(s->tgt) >= 4300 ? th(R_GOOD) : th(R_WARN);   /* storage: neon orange; 4.35 V green, 4.20 V orange */
     else if (st == PS_CHARGE || st == PS_BLEED) bg = th(R_BAD);                  /* red while charging / discharging */
     else bg = th(R_BOX);                                                         /* white when not charging */
     if (box_bg[3 + p] != bg) box_draw(3 + p, bg);
@@ -394,9 +436,33 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         } else {
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
             if (full) {
-                /* a full cell shows a big OK where the voltage would be */
-                lcd_font(0);
-                show_gap(e, (uint8_t)(x + 19), py, "OK", 2, 3, 5, 4, th(R_FULLTX), bg);
+                if (big_id() != 0xFF) {
+                    reset = (uint8_t)(shown_fg[e] != th(R_FULLTX) || slen(shown[e]) != 2 || shown[e][0] != 'O' || shown[e][1] != 'K');
+                    if (reset) {
+                        lcd_fill((uint8_t)(x + 12), py, 54, 26, bg);
+                        lcd_big((uint8_t)(x + 25), py, 0, big_id(), 14, th(R_FULLTX), bg);
+                        lcd_big((uint8_t)(x + 39), py, 0, big_id(), 15, th(R_FULLTX), bg);
+                        shown_fg[e] = th(R_FULLTX);
+                        copy_to_shown(e, "OK", 2);
+                    }
+                } else {
+                    /* a full cell shows a big OK where the voltage would be */
+                    lcd_font(0);
+                    show_gap(e, (uint8_t)(x + 19), py, "OK", 2, 3, 5, 4, th(R_FULLTX), bg);
+                    lcd_font(0);
+                }
+            } else if (big_id() != 0xFF) {
+                fmt_v2(t, cal_port_mv(s->v[p]));
+                t[4] = 'V'; t[5] = 0;                    /* 3.88V: the V is part of the font */
+                fg = off ? th(R_DIM) : th(R_VOLT);
+                reset = (uint8_t)(shown_fg[e] != fg || slen(shown[e]) != 5);
+                for (i = 0; i < 5 && !reset; i++) if (shown[e][i] != t[i]) reset = 1;
+                if (reset) {
+                    lcd_fill(px, py, 70, 26, bg);
+                    for (i = 0; i < 5; i++) lcd_big((uint8_t)(px + i * 14), py, 0, big_id(), big_ci(t[i]), fg, bg);
+                    shown_fg[e] = fg;
+                    copy_to_shown(e, t, 5);
+                }
                 lcd_font(0);
             } else {
                 fmt_v2(t, cal_port_mv(s->v[p]));

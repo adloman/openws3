@@ -12,7 +12,7 @@ static const CODE palette_t PAL[TH_COUNT] = {
 
 static uint8_t XD active;
 
-void th_set(uint8_t theme) { active = theme < TH_COUNT ? theme : TH_CLASSIC; }
+void th_set(uint8_t theme) { (void)theme; active = TH_CLASSIC; }   /* one theme for now; validate again when more are added */
 uint8_t th_get(void) { return active; }
 uint16_t th(uint8_t role) { return ((const CODE uint16_t *)&PAL[active])[role]; }
 const char *th_name(uint8_t theme)

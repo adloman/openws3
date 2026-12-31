@@ -19,7 +19,7 @@ void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_
 /* digit style for lcd_text/lcd_text_half: 0 = plain 5x7, 1 = 7-segment, 2 = bold; letters always use the plain table. */
 void lcd_font(uint8_t mode);
 
-/* one glyph from the big Google-font tables: hdr=1 -> 12x24 header glyphs, hdr=0 -> 13x26 cell glyphs */
-void lcd_big(uint8_t x, uint8_t y, uint8_t hdr, uint8_t font, uint8_t ci, uint16_t fg, uint16_t bg) REENT;
+/* one glyph (13x26) from the big Google-font table */
+void lcd_big(uint8_t x, uint8_t y, uint8_t font, uint8_t ci, uint16_t fg, uint16_t bg) REENT;
 
 #endif

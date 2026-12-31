@@ -180,15 +180,14 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
     }
 }
 
-/* one big glyph: hdr=1 -> 12x24 header glyphs, hdr=0 -> 13x26 cell glyphs (font = FONT_BANGERS..FONT_GLORIA - FONT_BANGERS) */
-void lcd_big(uint8_t x, uint8_t y, uint8_t hdr, uint8_t font, uint8_t ci, uint16_t fg, uint16_t bg) REENT
+/* one big glyph (13x26): font = FONT_BANGERS..FONT_GLORIA - FONT_BANGERS */
+void lcd_big(uint8_t x, uint8_t y, uint8_t font, uint8_t ci, uint16_t fg, uint16_t bg) REENT
 {
-    uint8_t w = hdr ? BIG_HDR_W : BIG_CELL_W, h = hdr ? BIG_HDR_H : BIG_CELL_H;
     uint8_t r, c, fh = (uint8_t)(fg >> 8), fl = (uint8_t)fg, bh = (uint8_t)(bg >> 8), bl = (uint8_t)bg;
-    window(x, y, w, h);
-    for (r = 0; r < h; r++) {
-        uint16_t bits = hdr ? font_big_hdr[font][ci][r] : font_big_cell[font][ci][r];
-        for (c = 0; c < w; c++) {
+    window(x, y, BIG_CELL_W, BIG_CELL_H);
+    for (r = 0; r < BIG_CELL_H; r++) {
+        uint16_t bits = font_big_cell[font][ci][r];
+        for (c = 0; c < BIG_CELL_W; c++) {
             if (bits & (uint16_t)(1u << c)) { tx(fh); tx(fl); } else { tx(bh); tx(bl); }
         }
     }

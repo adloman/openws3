@@ -71,8 +71,6 @@ static uint8_t big_ci(char c) REENT
     case 'A': return 11;
     case 'V': return 12;
     case '*': return 13;
-    case 'O': return 14;
-    case 'K': return 15;
     default: return 0xFF;
     }
 }
@@ -352,7 +350,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
             if (chg) {
                 lcd_fill((uint8_t)(hdr_x(e) + 1), (uint8_t)(UI_HDR_Y + 1), (uint8_t)(hdr_w(e) - 2), (uint8_t)(UI_HDR_H - 2), bg);
                 for (i = 0; i < n; i++)
-                    lcd_big((uint8_t)(hdr_x(e) + 1 + i * 14), (uint8_t)(UI_HDR_Y + 10), 1, bid, big_ci(t[i]), th(R_TEXT), bg);
+                    lcd_big((uint8_t)(hdr_x(e) + 1 + i * 14), (uint8_t)(UI_HDR_Y + 9), bid, big_ci(t[i]), th(R_TEXT), bg);
                 copy_to_shown(e, t, n);
                 shown_fg[e] = th(R_TEXT);
                 hdr_big[e] = 1;
@@ -437,21 +435,10 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         } else {
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
             if (full) {
-                if (big_id() != 0xFF) {
-                    reset = (uint8_t)(shown_fg[e] != th(R_FULLTX) || slen(shown[e]) != 2 || shown[e][0] != 'O' || shown[e][1] != 'K');
-                    if (reset) {
-                        lcd_fill((uint8_t)(x + 12), py, 54, 26, bg);
-                        lcd_big((uint8_t)(x + 25), py, 0, big_id(), 14, th(R_FULLTX), bg);
-                        lcd_big((uint8_t)(x + 39), py, 0, big_id(), 15, th(R_FULLTX), bg);
-                        shown_fg[e] = th(R_FULLTX);
-                        copy_to_shown(e, "OK", 2);
-                    }
-                } else {
-                    /* a full cell shows a big OK where the voltage would be */
-                    lcd_font(0);
-                    show_gap(e, (uint8_t)(x + 19), py, "OK", 2, 3, 5, 4, th(R_FULLTX), bg);
-                    lcd_font(0);
-                }
+                /* a full cell shows a big OK where the voltage would be */
+                lcd_font(0);
+                show_gap(e, (uint8_t)(x + 19), py, "OK", 2, 3, 5, 4, th(R_FULLTX), bg);
+                lcd_font(0);
             } else if (big_id() != 0xFF) {
                 fmt_v2(t, cal_port_mv(s->v[p]));
                 t[4] = 'V'; t[5] = 0;                    /* 3.88V: the V is part of the font */
@@ -460,7 +447,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
                 for (i = 0; i < 5 && !reset; i++) if (shown[e][i] != t[i]) reset = 1;
                 if (reset) {
                     lcd_fill(px, py, 70, 26, bg);
-                    for (i = 0; i < 5; i++) lcd_big((uint8_t)(px + i * 14), py, 0, big_id(), big_ci(t[i]), fg, bg);
+                    for (i = 0; i < 5; i++) lcd_big((uint8_t)(px + i * 14), py, big_id(), big_ci(t[i]), fg, bg);
                     shown_fg[e] = fg;
                     copy_to_shown(e, t, 5);
                 }

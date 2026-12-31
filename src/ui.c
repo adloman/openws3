@@ -21,7 +21,8 @@
 static char    XD shown[NELEM][8];
 static uint16_t XD shown_fg[NELEM];
 static uint16_t XD box_bg[NBOX];
-static uint8_t XD snake_ph[NPORTS], snake_on[NPORTS];   /* the charging snake: side (0..3) and whether it is painted */
+static uint16_t XD rocket_pos[NPORTS];        /* the charging rocket: position round the cell border */
+static uint8_t XD rocket_on[NPORTS];          /* whether the rocket is painted for this port */
 static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
 
@@ -201,14 +202,43 @@ static void count_text(char XD *t, int16_t mah) REENT
     fmt_u(t + 1, mah < 0 ? (uint16_t)-mah : (uint16_t)mah);
 }
 
-/* the charging snake: a 24 px dash on one side of the cell border (0 top, 1 right, 2 bottom, 3 left) */
-static void snake_draw(uint8_t x, uint8_t y, uint8_t side, uint16_t c) REENT
+/* The charging rocket: the 12x20 silhouette of the supplied rocket, travelling round the cell border.
+ * The walking rectangle for its top-left corner is 65 x 73, so the whole sprite stays inside the cell. */
+static const CODE char ROCKET[20][13] = {
+    ".....##.....", "....####....", "...######...", "...######...",
+    "...######...", "...######...", "...######...", "...######...",
+    "...######...", "...######...", "...######...", "...######...",
+    "...######...", ".##########.", "############", "############",
+    "############", "############", ".##########.", "....###....."
+};
+#define RKT_W 12
+#define RKT_H 20
+#define RKT_PINK 0xF618            /* flesh pink (babypink #F4C2C2) for the rocket */
+
+#define RKT_PA 65
+#define RKT_PB 73
+#define RKT_P 276
+#define RKT_STEP 4
+static void rocket_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
 {
-    switch (side & 3) {
-    case 0: lcd_fill((uint8_t)(x + 27), (uint8_t)(y + 2), 24, 2, c); break;
-    case 1: lcd_fill((uint8_t)(x + 74), (uint8_t)(y + 35), 2, 24, c); break;
-    case 2: lcd_fill((uint8_t)(x + 27), (uint8_t)(y + 90), 24, 2, c); break;
-    default: lcd_fill((uint8_t)(x + 2), (uint8_t)(y + 35), 2, 24, c); break;
+    if (pos < RKT_PA) { *tx = (uint8_t)(x + pos); *ty = y; }
+    else if (pos < RKT_PA + RKT_PB) { *tx = (uint8_t)(x + RKT_PA); *ty = (uint8_t)(y + pos - RKT_PA); }
+    else if (pos < 2 * RKT_PA + RKT_PB) { *tx = (uint8_t)(x + RKT_PA - (pos - RKT_PA - RKT_PB)); *ty = (uint8_t)(y + RKT_PB); }
+    else { *tx = x; *ty = (uint8_t)(y + RKT_PB - (pos - 2 * RKT_PA - RKT_PB)); }
+}
+static void rocket_draw(uint8_t x, uint8_t y, uint16_t fg, uint16_t bg) REENT
+{
+    uint8_t r, c;
+    lcd_fill(x, y, RKT_W, RKT_H, bg);
+    for (r = 0; r < RKT_H; r++) {
+        c = 0;
+        while (c < RKT_W) {
+            if (ROCKET[r][c] == '#') {
+                uint8_t s = c;
+                while (c < RKT_W && ROCKET[r][c] == '#') c++;
+                lcd_fill((uint8_t)(x + s), (uint8_t)(y + r), (uint8_t)(c - s), 1, fg);
+            } else c++;
+        }
     }
 }
 
@@ -410,16 +440,21 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    {                                                /* part 3: a white snake runs round the cell while it charges */
-        uint8_t ph = snake_ph[p], on = snake_on[p];
+    {                                                /* part 3: the rocket travels round the cell while it charges */
+        uint8_t on = rocket_on[p];
+        uint16_t pos = rocket_pos[p];
+        uint8_t tx, ty;
         if (!s->ps && (st == PS_CHARGE || st == PS_BLEED)) {
-            if (on) snake_draw(x, y, ph, bg);         /* erase the old dash */
-            ph = (uint8_t)((ph + 1) & 3);
-            snake_ph[p] = ph; snake_on[p] = 1;
-            snake_draw(x, y, ph, st == PS_BLEED ? th(R_VOLT) : th(R_TEXT));   /* white charging, black discharging */
+            if (on) { rocket_tl(x, y, pos, &tx, &ty); rocket_draw(tx, ty, bg, bg); }   /* erase the old rocket */
+            pos = (uint16_t)(pos + RKT_STEP);
+            if (pos >= RKT_P) pos = (uint16_t)(pos - RKT_P);
+            rocket_pos[p] = pos; rocket_on[p] = 1;
+            rocket_tl(x, y, pos, &tx, &ty);
+            rocket_draw(tx, ty, RKT_PINK, bg);        /* flesh-pink rocket on the red cell */
         } else if (on) {
-            snake_draw(x, y, ph, bg);                 /* no longer charging: remove it */
-            snake_on[p] = 0;
+            rocket_tl(x, y, pos, &tx, &ty);
+            rocket_draw(tx, ty, bg, bg);              /* no longer charging: remove it */
+            rocket_on[p] = 0;
         }
     }
 }

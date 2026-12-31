@@ -4,7 +4,7 @@
 
 /* three header boxes: set current | input voltage | target voltage (different widths) */
 #define UI_HDR_Y        0
-#define UI_HDR_H        38
+#define UI_HDR_H        44
 #define UI_HDR_X0       1
 #define UI_HDR_W0       74
 #define UI_HDR_X1       76
@@ -18,9 +18,9 @@
 #define UI_CELL_X0      1
 #define UI_CELL_PITCH_X 80
 #define UI_CELL_W       78
-#define UI_CELL_Y0      41
-#define UI_CELL_PITCH_Y 100
-#define UI_CELL_H       96
+#define UI_CELL_Y0      46
+#define UI_CELL_PITCH_Y 96
+#define UI_CELL_H       94
 #define UI_CELL_TX      4
 #define UI_CELL_NY      2        /* port number at the top */
 #define UI_CELL_VY      27       /* voltage digits (2x5; the V is small at the bottom) */

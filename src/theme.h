@@ -7,10 +7,10 @@
 #define THEME_H
 #include "compat.h"
 
-enum { TH_CLASSIC = 0, TH_CALM, TH_AMBER, TH_CONTRAST, TH_LIGHT, TH_LIGHT_HC, TH_STONE, TH_MIDNIGHT, TH_NEON, TH_VIOLET, TH_COUNT };
+enum { TH_CLASSIC = 0, TH_COUNT };
 
-/* roles: the first 16 are the base palette (the last two are the idle header box and the input-voltage box), then the six port
- * number colours and the eight per-state dots (index = PS_*) */
+/* roles: the first 16 are the base palette (R_RUN = the grey chrome of the splash/menu screens, R_HDR/R_HDRIN = the grey/red
+ * header boxes), then the six port number colours (unused now the numbers are gone) and the eight per-state dots (index = PS_*) */
 enum { R_BG = 0, R_BOX, R_TEXT, R_VIN, R_VOLT, R_DIM, R_RUN, R_WARN, R_GOOD, R_BAD, R_INFO, R_FULL, R_FULLTX, R_WAIT, R_HDR, R_HDRIN,
        R_BADGE0, R_DOT0 = R_BADGE0 + 6, R_COUNT = R_DOT0 + 8 };
 

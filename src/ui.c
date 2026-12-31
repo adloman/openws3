@@ -21,6 +21,7 @@
 static char    XD shown[NELEM][8];
 static uint16_t XD shown_fg[NELEM];
 static uint16_t XD box_bg[NBOX];
+static uint8_t XD snake_ph[NPORTS], snake_on[NPORTS];   /* the charging snake: side (0..3) and whether it is painted */
 static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
 
@@ -200,6 +201,17 @@ static void count_text(char XD *t, int16_t mah) REENT
     fmt_u(t + 1, mah < 0 ? (uint16_t)-mah : (uint16_t)mah);
 }
 
+/* the charging snake: a 24 px dash on one side of the cell border (0 top, 1 right, 2 bottom, 3 left) */
+static void snake_draw(uint8_t x, uint8_t y, uint8_t side, uint16_t c) REENT
+{
+    switch (side & 3) {
+    case 0: lcd_fill((uint8_t)(x + 27), (uint8_t)(y + 2), 24, 2, c); break;
+    case 1: lcd_fill((uint8_t)(x + 74), (uint8_t)(y + 35), 2, 24, c); break;
+    case 2: lcd_fill((uint8_t)(x + 27), (uint8_t)(y + 90), 24, 2, c); break;
+    default: lcd_fill((uint8_t)(x + 2), (uint8_t)(y + 35), 2, 24, c); break;
+    }
+}
+
 static void frame(uint8_t x, uint8_t y, uint16_t c) REENT
 {
     lcd_fill(x, y, UI_CELL_W, UI_FRAME, c);
@@ -327,14 +339,21 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             show_gap(e, (uint8_t)(x + UI_CELL_TX), (uint8_t)(y + UI_CELL_VY), t, 6, 1, 3, 1, fg, bg);
         } else {
             uint8_t px = (uint8_t)(x + UI_CELL_TX), py = (uint8_t)(y + UI_CELL_VY);
-            fmt_v2(t, cal_port_mv(s->v[p]));
-            fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
-            reset = (uint8_t)(shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 4);
-            lcd_font(settings.font);
-            show_gap(e, px, py, t, 4, 2, 5, 4, fg, bg);      /* 4 px between the digits */
-            lcd_font(0);
-            /* the V (1x2) sits at the right wall, at the bottom */
-            if (reset) lcd_text((uint8_t)(px + 66), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
+            if (full) {
+                /* a full cell shows a big OK where the voltage would be */
+                lcd_font(0);
+                show_gap(e, (uint8_t)(x + 19), py, "OK", 2, 3, 5, 4, th(R_FULLTX), bg);
+                lcd_font(0);
+            } else {
+                fmt_v2(t, cal_port_mv(s->v[p]));
+                fg = off ? th(R_DIM) : th(R_VOLT);
+                reset = (uint8_t)(shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 4);
+                lcd_font(settings.font);
+                show_gap(e, px, py, t, 4, 2, 5, 4, fg, bg);      /* 4 px between the digits */
+                lcd_font(0);
+                /* the V (1x2) sits at the right wall, at the bottom */
+                if (reset) lcd_text((uint8_t)(px + 66), (uint8_t)(py + 21), "V", 1, 2, unit_color(bg, fg), bg);
+            }
         }
         return;
     }
@@ -391,7 +410,18 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    /* part 3 (the old gradient charge bar) is gone: the cell's background colour is the state */
+    {                                                /* part 3: a white snake runs round the cell while it charges */
+        uint8_t ph = snake_ph[p], on = snake_on[p];
+        if (!s->ps && st == PS_CHARGE) {
+            if (on) snake_draw(x, y, ph, bg);         /* erase the old dash */
+            ph = (uint8_t)((ph + 1) & 3);
+            snake_ph[p] = ph; snake_on[p] = 1;
+            snake_draw(x, y, ph, th(R_TEXT));         /* white on the red cell */
+        } else if (on) {
+            snake_draw(x, y, ph, bg);                 /* no longer charging: remove it */
+            snake_on[p] = 0;
+        }
+    }
 }
 
 /* like show(), but with `gap` px between the character cells */

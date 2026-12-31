@@ -2,7 +2,7 @@
 """tools/font5x7.txt -> src/font.c  (column-major, 5 bytes per glyph, bit0 = top row).
 Also importable: `glyphs()` returns {char: [7 strings]} for tests.   python3 tools/gen_font.py"""
 import os, sys
-from bigfont import CHARS as BIG_CHARS, CELL as BIG_CELL, HDR as BIG_HDR
+from bigfont import CHARS as BIG_CHARS, CELL as BIG_CELL
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIRST, LAST = 0x20, 0x5A          # ' ' .. 'Z'
 
@@ -87,10 +87,8 @@ def main():
     emit(out, 'font5x7b', g, BOLD)
     out.append('')
     emit_big(out, 'font_big_cell', BIG_CELL, 26)
-    out.append('')
-    emit_big(out, 'font_big_hdr', BIG_HDR, 24)
     open(os.path.join(HERE, '..', 'src', 'font.c'), 'w').write('\n'.join(out) + '\n')
-    print('wrote src/font.c (%d glyphs defined, 5 tables)' % len(g))
+    print('wrote src/font.c (%d glyphs defined, 4 tables)' % len(g))
 
 
 if __name__ == '__main__':

@@ -412,11 +412,11 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     }
     {                                                /* part 3: a white snake runs round the cell while it charges */
         uint8_t ph = snake_ph[p], on = snake_on[p];
-        if (!s->ps && st == PS_CHARGE) {
+        if (!s->ps && (st == PS_CHARGE || st == PS_BLEED)) {
             if (on) snake_draw(x, y, ph, bg);         /* erase the old dash */
             ph = (uint8_t)((ph + 1) & 3);
             snake_ph[p] = ph; snake_on[p] = 1;
-            snake_draw(x, y, ph, th(R_TEXT));         /* white on the red cell */
+            snake_draw(x, y, ph, st == PS_BLEED ? th(R_VOLT) : th(R_TEXT));   /* white charging, black discharging */
         } else if (on) {
             snake_draw(x, y, ph, bg);                 /* no longer charging: remove it */
             snake_on[p] = 0;

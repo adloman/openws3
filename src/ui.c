@@ -356,7 +356,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         else if ((st == PS_CHARGE && pick == 1) || st == PS_IDLE) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = th(R_VOLT); }
         else if (st == PS_CHARGE && s->parked[p]) { scopy(t, "LIMIT"); fg = th(R_VOLT); }      /* waiting for room under a user limit */
         else if (st == PS_CHARGE) fmt_a2(t, cal_port_ma(s->i[p]));
-        else if (st == PS_FULL) scopy(t, cal_port_mv(s->tgt) >= 4300 ? "OK" : "DONE");   /* 4.35 V says OK */
+        else if (st == PS_FULL) scopy(t, "OK");   /* full: 4.20 V orange or 4.35 V green */
         else scopy(t, status_name(st));
         if (!count) pad(t, 6);
         {

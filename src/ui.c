@@ -2,6 +2,7 @@
 #include "layout.h"
 #include "theme.h"
 #include "lcd.h"
+#include "font.h"
 #include "cal.h"
 #include "fmt.h"
 #include "chg.h"

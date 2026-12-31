@@ -202,40 +202,64 @@ static void count_text(char XD *t, int16_t mah) REENT
     fmt_u(t + 1, mah < 0 ? (uint16_t)-mah : (uint16_t)mah);
 }
 
-/* The charging rocket: the 12x20 silhouette of the supplied rocket, travelling round the cell border.
- * The walking rectangle for its top-left corner is 65 x 73, so the whole sprite stays inside the cell. */
-static const CODE char ROCKET[20][13] = {
+/* The charging rocket: the supplied rocket as a 12x20 sprite, rotated to face the direction of travel (right on the top
+ * edge, down right, left bottom, up left) and flying clockwise round the cell border.  Its centre walks a 57 x 73
+ * rectangle, so every orientation stays inside the cell. */
+static const CODE char RKT_UP[20][13] = {
     ".....##.....", "....####....", "...######...", "...######...",
     "...######...", "...######...", "...######...", "...######...",
     "...######...", "...######...", "...######...", "...######...",
     "...######...", ".##########.", "############", "############",
     "############", "############", ".##########.", "....###....."
 };
-#define RKT_W 12
-#define RKT_H 20
+static const CODE char RKT_DN[20][13] = {
+    ".....###....", ".##########.", "############", "############",
+    "############", "############", ".##########.", "...######...",
+    "...######...", "...######...", "...######...", "...######...",
+    "...######...", "...######...", "...######...", "...######...",
+    "...######...", "...######...", "....####....", ".....##....."
+};
+static const CODE char RKT_RT[12][21] = {
+    "..####..............", ".######.............", ".######.............", ".#################..",
+    "###################.", "####################", "####################", ".##################.",
+    ".#################..", ".######.............", ".######.............", "..####.............."
+};
+static const CODE char RKT_LT[12][21] = {
+    "..............####..", ".............######.", ".............######.", "..#################.",
+    ".##################.", "####################", "####################", ".###################",
+    "..#################.", ".............######.", ".............######.", "..............####.."
+};
 #define RKT_PINK 0xF618            /* flesh pink (babypink #F4C2C2) for the rocket */
-
-#define RKT_PA 65
+#define RKT_PA 57
 #define RKT_PB 73
-#define RKT_P 276
-#define RKT_STEP 4
-static void rocket_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
+#define RKT_P 260
+#define RKT_STEP 6
+static uint8_t rocket_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
 {
-    if (pos < RKT_PA) { *tx = (uint8_t)(x + pos); *ty = y; }
-    else if (pos < RKT_PA + RKT_PB) { *tx = (uint8_t)(x + RKT_PA); *ty = (uint8_t)(y + pos - RKT_PA); }
-    else if (pos < 2 * RKT_PA + RKT_PB) { *tx = (uint8_t)(x + RKT_PA - (pos - RKT_PA - RKT_PB)); *ty = (uint8_t)(y + RKT_PB); }
-    else { *tx = x; *ty = (uint8_t)(y + RKT_PB - (pos - 2 * RKT_PA - RKT_PB)); }
+    uint8_t cx, cy, o;
+    if (pos < RKT_PA) { cx = (uint8_t)(x + 10 + pos); cy = (uint8_t)(y + 10); o = 0; }
+    else if (pos < RKT_PA + RKT_PB) { cx = (uint8_t)(x + 67); cy = (uint8_t)(y + 10 + pos - RKT_PA); o = 1; }
+    else if (pos < 2 * RKT_PA + RKT_PB) { cx = (uint8_t)(x + 67 - (pos - RKT_PA - RKT_PB)); cy = (uint8_t)(y + 83); o = 2; }
+    else { cx = (uint8_t)(x + 10); cy = (uint8_t)(y + 83 - (pos - 2 * RKT_PA - RKT_PB)); o = 3; }
+    *tx = (uint8_t)((o == 0 || o == 2) ? cx - 10 : cx - 6);
+    *ty = (uint8_t)((o == 0 || o == 2) ? cy - 6 : cy - 10);
+    return o;
 }
-static void rocket_draw(uint8_t x, uint8_t y, uint16_t fg, uint16_t bg) REENT
+static void rocket_draw(uint8_t x, uint8_t y, uint8_t o, uint16_t fg, uint16_t bg) REENT
 {
-    uint8_t r, c;
-    lcd_fill(x, y, RKT_W, RKT_H, bg);
-    for (r = 0; r < RKT_H; r++) {
+    const CODE char *p;
+    uint8_t w, h, st, r, c;
+    if (o == 0) { p = &RKT_RT[0][0]; w = 20; h = 12; st = 21; }
+    else if (o == 1) { p = &RKT_DN[0][0]; w = 12; h = 20; st = 13; }
+    else if (o == 2) { p = &RKT_LT[0][0]; w = 20; h = 12; st = 21; }
+    else { p = &RKT_UP[0][0]; w = 12; h = 20; st = 13; }
+    lcd_fill(x, y, w, h, bg);
+    for (r = 0; r < h; r++) {
         c = 0;
-        while (c < RKT_W) {
-            if (ROCKET[r][c] == '#') {
+        while (c < w) {
+            if (p[r * st + c] == '#') {
                 uint8_t s = c;
-                while (c < RKT_W && ROCKET[r][c] == '#') c++;
+                while (c < w && p[r * st + c] == '#') c++;
                 lcd_fill((uint8_t)(x + s), (uint8_t)(y + r), (uint8_t)(c - s), 1, fg);
             } else c++;
         }
@@ -443,17 +467,17 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     {                                                /* part 3: the rocket travels round the cell while it charges */
         uint8_t on = rocket_on[p];
         uint16_t pos = rocket_pos[p];
-        uint8_t tx, ty;
+        uint8_t tx, ty, o;
         if (!s->ps && (st == PS_CHARGE || st == PS_BLEED)) {
-            if (on) { rocket_tl(x, y, pos, &tx, &ty); rocket_draw(tx, ty, bg, bg); }   /* erase the old rocket */
+            if (on) { o = rocket_tl(x, y, pos, &tx, &ty); rocket_draw(tx, ty, o, bg, bg); }   /* erase the old rocket */
             pos = (uint16_t)(pos + RKT_STEP);
             if (pos >= RKT_P) pos = (uint16_t)(pos - RKT_P);
             rocket_pos[p] = pos; rocket_on[p] = 1;
-            rocket_tl(x, y, pos, &tx, &ty);
-            rocket_draw(tx, ty, RKT_PINK, bg);        /* flesh-pink rocket on the red cell */
+            o = rocket_tl(x, y, pos, &tx, &ty);
+            rocket_draw(tx, ty, o, RKT_PINK, bg);     /* flesh-pink rocket facing the way it flies */
         } else if (on) {
-            rocket_tl(x, y, pos, &tx, &ty);
-            rocket_draw(tx, ty, bg, bg);              /* no longer charging: remove it */
+            o = rocket_tl(x, y, pos, &tx, &ty);
+            rocket_draw(tx, ty, o, bg, bg);           /* no longer charging: remove it */
             rocket_on[p] = 0;
         }
     }

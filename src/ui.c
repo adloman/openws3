@@ -11,7 +11,6 @@
 #include "version.h"
 #include "version_build.h"
 
-#define THEME_SEG 1                      /* every theme draws digits in the 7-segment style */
 
 #define NELEM (3 + NPORTS * 4)           /* 3 header boxes, then per port: voltage, status text, dot, bar */
 #define NBOX  (3 + NPORTS)               /* the 3 header boxes, then the port cells */
@@ -271,7 +270,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
     if (first == n && shown[e][n] == 0) return;
     last = n;
     if (slen(shown[e]) == n) while (last > first && shown[e][last - 1] == t[last - 1]) last--;
-    lcd_font(THEME_SEG);
+    lcd_font(settings.font);
     for (; first < last; first++) {
         char c[2];
         c[0] = t[first]; c[1] = 0;
@@ -331,7 +330,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             fmt_v2(t, cal_port_mv(s->v[p]));
             fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
             reset = (uint8_t)(shown_fg[e] != fg || shown[e][0] == 0 || slen(shown[e]) != 4);
-            lcd_font(THEME_SEG);
+            lcd_font(settings.font);
             show_gap(e, px, py, t, 4, 2, 5, 4, fg, bg);      /* 4 px between the digits */
             lcd_font(0);
             /* the V (1x2) sits at the right wall, at the bottom */

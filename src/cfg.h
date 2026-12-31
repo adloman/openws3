@@ -18,7 +18,7 @@ typedef struct {
     uint8_t ch_cur[NPORTS];           /* a current per port, 0 = the global one */
     uint8_t ch_off;                   /* bit k set: port k sits the run out */
     uint8_t usb_off;                  /* 1 = DISABLE USB POWER: the input bypass (P5.3) is never turned on, see hal_profile */
-    uint8_t flip;                     /* 1 = flap animation on digit changes, 0 = plain */
+    uint8_t font;                     /* digit style: 0 = plain 5x7, 1 = 7-segment, 2 = bold (font.h FONT_*) */
 } cfg_t;
 
 extern cfg_t XD settings;
@@ -34,7 +34,7 @@ uint8_t cfg_valid_theme(uint8_t raw);         /* a theme.h TH_* theme, else TH_C
 uint8_t cfg_valid_ch_cur(uint8_t raw);        /* 21, 28 ... 91, else 0 (same as the global setting) */
 uint8_t cfg_valid_ch_off(uint8_t raw);        /* one bit per port, else (erased flash) none */
 uint8_t cfg_valid_usb_off(uint8_t raw);       /* 1 = USB power disabled, else 0 */
-uint8_t cfg_valid_flip(uint8_t raw);          /* 0 = plain, anything else = flap (erased 0xFF = flap) */
+uint8_t cfg_valid_font(uint8_t raw);          /* a font.h FONT_* digit style, else FONT_SEG (erased 0xFF = 7-seg) */
 void    cfg_validate(void);                   /* every field of `settings` through its rule */
 
 /* target only */

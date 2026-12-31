@@ -16,7 +16,7 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color);
 void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg);
 /* draw the top (top=1) or bottom (top=0) half of one character cell (6*sx x 8*sy; split at 4*sy) */
 void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg) REENT;
-/* 1 = digits are drawn from the 7-segment table (font5x7seg) instead of the normal one; 0 = normal.  Affects lcd_text/lcd_text_half. */
-void lcd_font(uint8_t seg);
+/* digit style for lcd_text/lcd_text_half: 0 = plain 5x7, 1 = 7-segment, 2 = bold; letters always use the plain table. */
+void lcd_font(uint8_t mode);
 
 #endif

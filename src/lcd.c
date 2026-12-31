@@ -68,10 +68,10 @@ static void window(uint8_t x, uint8_t y, uint8_t w, uint8_t h)
     cmd(0x2C);
 }
 
-/* 1 = lcd_text/lcd_text_half take digits from the 7-segment table (set by the UI per theme) */
-static uint8_t XD fontseg;
+/* digit style for lcd_text/lcd_text_half: 0 = plain 5x7, 1 = 7-segment, 2 = bold (set by the UI) */
+static uint8_t XD fontmode;
 
-void lcd_font(uint8_t seg) { fontseg = seg; }
+void lcd_font(uint8_t mode) { fontmode = mode; }
 
 /* ST7789V register settings for a common 1.54" 240x240 panel */
 static const __code uint8_t i_b2[] = { 0x0C, 0x0C, 0x00, 0x33, 0x33 };
@@ -105,7 +105,7 @@ static void config(void)
 void lcd_init(void)
 {
     CS = 1; SCL = 1; DC = 1;
-    fontseg = 0;
+    fontmode = 0;
     RST = 0; hal_delay_ms(20);
     RST = 1; hal_delay_ms(120);
     CS = 0; cmd(0x11); CS = 1; hal_delay_ms(120);     /* sleep out */
@@ -164,7 +164,8 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
         c = (uint8_t)*s;
         if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
         if (c < FONT_FIRST || c > FONT_LAST) c = ' ';
-        if (fontseg) for (i = 0; i < 5; i++) col[i] = font5x7seg[(uint8_t)(c - FONT_FIRST) * 5 + i];
+        if (fontmode == 1) for (i = 0; i < 5; i++) col[i] = font5x7seg[(uint8_t)(c - FONT_FIRST) * 5 + i];
+        else if (fontmode == 2) for (i = 0; i < 5; i++) col[i] = font5x7b[(uint8_t)(c - FONT_FIRST) * 5 + i];
         else for (i = 0; i < 5; i++) col[i] = font5x7[(uint8_t)(c - FONT_FIRST) * 5 + i];
         window(x, y, cols, rows);
         for (r = 0; r < rows; r++) {
@@ -188,7 +189,8 @@ void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_
     c = (uint8_t)ch;
     if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
     if (c < FONT_FIRST || c > FONT_LAST) c = ' ';
-    if (fontseg) for (i = 0; i < 5; i++) col[i] = font5x7seg[(uint8_t)(c - FONT_FIRST) * 5 + i];
+    if (fontmode == 1) for (i = 0; i < 5; i++) col[i] = font5x7seg[(uint8_t)(c - FONT_FIRST) * 5 + i];
+    else if (fontmode == 2) for (i = 0; i < 5; i++) col[i] = font5x7b[(uint8_t)(c - FONT_FIRST) * 5 + i];
     else for (i = 0; i < 5; i++) col[i] = font5x7[(uint8_t)(c - FONT_FIRST) * 5 + i];
     window(x, (uint8_t)(y + r0), cols, (uint8_t)(r1 - r0));
     for (r = r0; r < r1; r++) {

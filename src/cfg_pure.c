@@ -25,7 +25,7 @@ uint8_t cfg_valid_ch_cur(uint8_t raw) { return cal_cur_valid(raw) ? raw : 0; }
 uint8_t cfg_valid_ch_off(uint8_t raw) { return raw < (1u << NPORTS) ? raw : 0; }
 uint8_t cfg_valid_usb_off(uint8_t raw) { return raw == 1; }
 uint8_t cfg_valid_font(uint8_t raw) { return (raw == FONT_SEG || raw >= FONT_BANGERS) && raw < FONT_COUNT ? raw : FONT_SEG; }   /* no PLAIN/BOLD */
-uint8_t cfg_valid_fx(uint8_t raw) { return raw < FX_COUNT ? raw : FX_SNAKE; }
+uint8_t cfg_valid_fx(uint8_t raw) { return raw == FX_RUNNER ? FX_RUNNER : FX_SNAKE; }   /* ROCKET removed */
 uint8_t cfg_valid_fxc(uint8_t raw) { return (raw == 1 || raw == 2 || raw == 3 || raw == 6 || raw == 7) ? raw : 1; }   /* pink, cyan, green, magenta, yellow */
 
 cfg_t XD settings;

@@ -66,6 +66,13 @@ def emit(out, name, g, override=None):
     out.append('};')
 
 
+def emit_run(out, name, table):
+    out.append('const __code uint16_t %s[%d][%d] = {' % (name, len(table), len(table[0])))
+    for f in table:
+        out.append('  { ' + ', '.join('0x%04X' % v for v in f) + ' },')
+    out.append('};')
+
+
 def emit_big(out, name, table, h):
     out.append('const __code uint16_t %s[%d][%d][%d] = {' % (name, len(table), len(table[0]), h))
     for f in table:
@@ -88,7 +95,7 @@ def main():
     out.append('')
     emit_big(out, 'font_big_cell', BIG_CELL, 26)
     out.append('')
-    emit_big(out, 'font_runner', BIG_RUN, 22)
+    emit_run(out, 'font_runner', BIG_RUN)
     open(os.path.join(HERE, '..', 'src', 'font.c'), 'w').write('\n'.join(out) + '\n')
     print('wrote src/font.c (%d glyphs defined, 5 tables)' % len(g))
 

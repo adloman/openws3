@@ -15,8 +15,7 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color);
    (anything else is blank). */
 void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint16_t fg, uint16_t bg);
 /* draw the top (top=1) or bottom (top=0) half of one character cell (6*sx x 8*sy; split at 4*sy) */
-void lcd_text_half(uint8_t x, uint8_t y, char ch, uint8_t sx, uint8_t sy, uint8_t top, uint16_t fg, uint16_t bg) REENT;
-/* digit style for lcd_text/lcd_text_half: 0 = plain 5x7, 1 = 7-segment, 2 = bold; letters always use the plain table. */
+/* digit style for lcd_text: 0 = plain 5x7 (letters), 1 = 7-segment digits. */
 void lcd_font(uint8_t mode);
 
 /* one glyph (13x26) from the big Google-font table */

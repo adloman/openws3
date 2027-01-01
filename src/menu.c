@@ -75,6 +75,14 @@ static void step(uint8_t it, uint8_t up)
         break;
     case IT_ILIM: *v = ilim_step(*v, up); break;
     case IT_VMIN: *v = vmin_step(*v, up); break;
+    case IT_FONT:                                   /* only 7-SEG and the four Google faces (no PLAIN/BOLD) */
+        if (up) *v = *v == FONT_SEG ? FONT_BANGERS : (*v < FONT_GLORIA ? (uint8_t)(*v + 1) : FONT_SEG);
+        else *v = *v == FONT_SEG ? FONT_GLORIA : (*v > FONT_BANGERS ? (uint8_t)(*v - 1) : FONT_SEG);
+        break;
+    case IT_FXC:                                    /* only pink, cyan, green, magenta, yellow */
+        if (up) *v = *v == 1 ? 2 : *v == 2 ? 3 : *v == 3 ? 6 : *v == 6 ? 7 : 1;
+        else *v = *v == 7 ? 6 : *v == 6 ? 3 : *v == 3 ? 2 : *v == 2 ? 1 : 7;
+        break;
     default: if (up) { if (*v < MAX[it]) (*v)++; } else if (*v) (*v)--;
     }
 }
@@ -119,12 +127,10 @@ static void value(uint8_t it)
     case IT_CURRENT: fmt_a1(tmp, cal_set_to_ma(v)); break;
     case IT_SOUND:   s = v ? "ON" : "OFF"; break;
     case IT_THEME:   s = th_name(v); break;
-    case IT_FONT:    s = v == FONT_PLAIN ? "PLAIN" : v == FONT_SEG ? "7-SEG" : v == FONT_BOLD ? "BOLD" :
-                           v == FONT_BANGERS ? "BANGERS" : v == FONT_BUNGEE ? "BUNGEE" :
+    case IT_FONT:    s = v == FONT_SEG ? "7-SEG" : v == FONT_BANGERS ? "BANGERS" : v == FONT_BUNGEE ? "BUNGEE" :
                            v == FONT_SHADOW ? "SHADOW" : "GLORIA"; break;
     case IT_FX:      s = v == FX_SNAKE ? "SNAKE" : v == FX_ROCKET ? "ROCKET" : "RUNNER"; break;
-    case IT_FXC:     s = v == 0 ? "WHITE" : v == 1 ? "PINK" : v == 2 ? "CYAN" : v == 3 ? "GREEN" :
-                           v == 4 ? "ORANGE" : v == 5 ? "RED" : v == 6 ? "MAGENTA" : "YELLOW"; break;
+    case IT_FXC:     s = v == 1 ? "PINK" : v == 2 ? "CYAN" : v == 3 ? "GREEN" : v == 6 ? "MAGENTA" : "YELLOW"; break;
     case IT_USBOFF:  s = v ? "YES" : "NO"; break;
     case IT_ILIM:    if (v) fmt_a1(tmp, (uint16_t)(v * 100u)); else s = "OFF"; break;
     case IT_VMIN:

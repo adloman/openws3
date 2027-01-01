@@ -74,7 +74,6 @@ static uint8_t big_ci(char c) REENT
     case '.': return 10;
     case 'A': return 11;
     case 'V': return 12;
-    case '*': return 13;
     default: return 0xFF;
     }
 }
@@ -404,7 +403,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t)
             if (chg) {
                 lcd_fill((uint8_t)(hdr_x(e) + 1), (uint8_t)(UI_HDR_Y + 1), (uint8_t)(hdr_w(e) - 2), (uint8_t)(UI_HDR_H - 2), bg);
                 for (i = 0; i < n; i++)
-                    lcd_big((uint8_t)(hdr_x(e) + 1 + i * 14), (uint8_t)(UI_HDR_Y + 9), bid, big_ci(t[i]), th(R_TEXT), bg);
+                    lcd_big((uint8_t)(hdr_x(e) + 1 + i * 14), (uint8_t)(UI_HDR_Y + 13), bid, big_ci(t[i]), th(R_TEXT), bg);
                 copy_to_shown(e, t, n);
                 shown_fg[e] = th(R_TEXT);
                 hdr_big[e] = 1;

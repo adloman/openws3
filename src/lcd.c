@@ -194,13 +194,13 @@ void lcd_big(uint8_t x, uint8_t y, uint8_t font, uint8_t ci, uint16_t fg, uint16
     CS = 1;
 }
 
-/* one stick-man frame (14x22): orient 0=right 1=down 2=left 3=up, frame 0..3 */
-void lcd_runner(uint8_t x, uint8_t y, uint8_t orient, uint8_t frame, uint16_t fg, uint16_t bg) REENT
+/* one upright stick-man frame (14x22), frame 0..3 */
+void lcd_runner(uint8_t x, uint8_t y, uint8_t frame, uint16_t fg, uint16_t bg) REENT
 {
     uint8_t r, c, fh = (uint8_t)(fg >> 8), fl = (uint8_t)fg, bh = (uint8_t)(bg >> 8), bl = (uint8_t)bg;
     window(x, y, RUN_W, RUN_H);
     for (r = 0; r < RUN_H; r++) {
-        uint16_t bits = font_runner[orient & 3][frame & 3][r];
+        uint16_t bits = font_runner[frame & 3][r];
         for (c = 0; c < RUN_W; c++) {
             if (bits & (uint16_t)(1u << c)) { tx(fh); tx(fl); } else { tx(bh); tx(bl); }
         }

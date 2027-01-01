@@ -22,7 +22,7 @@ void lcd_font(uint8_t mode);
 /* one glyph (13x26) from the big Google-font table */
 void lcd_big(uint8_t x, uint8_t y, uint8_t font, uint8_t ci, uint16_t fg, uint16_t bg) REENT;
 
-/* one stick-man frame (14x22): orient 0=right 1=down 2=left 3=up, frame 0..3 */
-void lcd_runner(uint8_t x, uint8_t y, uint8_t orient, uint8_t frame, uint16_t fg, uint16_t bg) REENT;
+/* one upright stick-man frame (14x22), frame 0..3 */
+void lcd_runner(uint8_t x, uint8_t y, uint8_t frame, uint16_t fg, uint16_t bg) REENT;
 
 #endif

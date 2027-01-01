@@ -325,15 +325,14 @@ static void snake_arc(uint8_t x, uint8_t y, uint16_t s, uint16_t c) REENT
 #define RUN_PB 71
 #define RUN_P  256
 #define RUN_STEP 10
-static uint8_t runner_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
+static void runner_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
 {
-    uint8_t cx, cy, o;
-    if (pos < RUN_PA) { cx = (uint8_t)(x + 10 + pos); cy = (uint8_t)(y + 11); o = 0; }
-    else if (pos < RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67); cy = (uint8_t)(y + 11 + pos - RUN_PA); o = 1; }
-    else if (pos < 2 * RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67 - (pos - RUN_PA - RUN_PB)); cy = (uint8_t)(y + 82); o = 2; }
-    else { cx = (uint8_t)(x + 10); cy = (uint8_t)(y + 82 - (pos - 2 * RUN_PA - RUN_PB)); o = 3; }
+    uint8_t cx, cy;
+    if (pos < RUN_PA) { cx = (uint8_t)(x + 10 + pos); cy = (uint8_t)(y + 11); }
+    else if (pos < RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67); cy = (uint8_t)(y + 11 + pos - RUN_PA); }
+    else if (pos < 2 * RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67 - (pos - RUN_PA - RUN_PB)); cy = (uint8_t)(y + 82); }
+    else { cx = (uint8_t)(x + 10); cy = (uint8_t)(y + 82 - (pos - 2 * RUN_PA - RUN_PB)); }
     *tx = (uint8_t)(cx - 7); *ty = (uint8_t)(cy - 11);
-    return o;
 }
 
 /* animation colours (settings.fxc): 0 white, 1 pink, 2 cyan, 3 green, 4 orange, 5 red, 6 magenta, 7 yellow */
@@ -585,7 +584,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             snake_arc(x, y, spos, bg); snake_on[p] = 0; son = 0;
         }
         if (settings.fx != FX_RUNNER && uon) {
-            o = runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, o, ufr, bg, bg); runner_on[p] = 0; uon = 0;
+            runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, ufr, bg, bg); runner_on[p] = 0; uon = 0;
         }
         if (settings.fx == FX_ROCKET) {
             if (active) {
@@ -602,16 +601,16 @@ static void element(const ui_state_t *s, uint8_t e) REENT
             }
         } else if (settings.fx == FX_RUNNER) {
             if (active) {
-                if (uon) { o = runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, o, ufr, bg, bg); }
+                if (uon) { runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, ufr, bg, bg); }
                 upos = (uint16_t)(upos + RUN_STEP);
                 if (upos >= RUN_P) upos = (uint16_t)(upos - RUN_P);
                 ufr = (uint8_t)((ufr + 1) & 3);
                 runner_pos[p] = upos; runner_fr[p] = ufr; runner_on[p] = 1;
-                o = runner_tl(x, y, upos, &tx, &ty);
-                lcd_runner(tx, ty, o, ufr, anim_colour(), bg);
+                runner_tl(x, y, upos, &tx, &ty);
+                lcd_runner(tx, ty, ufr, anim_colour(), bg);
             } else if (uon) {
-                o = runner_tl(x, y, upos, &tx, &ty);
-                lcd_runner(tx, ty, o, ufr, bg, bg);
+                runner_tl(x, y, upos, &tx, &ty);
+                lcd_runner(tx, ty, ufr, bg, bg);
                 runner_on[p] = 0;
             }
         } else {

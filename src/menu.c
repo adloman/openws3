@@ -8,7 +8,7 @@
 #include "cfg.h"
 
 /* items are numbered category by category; CAT_FIRST[c] .. CAT_FIRST[c + 1] - 1 belong to category c (diagnostics is an action, no items) */
-enum { IT_VOLT, IT_CURRENT, IT_ILIM, IT_VMIN, IT_VCUT, IT_LMODE, IT_SOUND, IT_THEME, IT_USBOFF, IT_FONT, NITEMS };
+enum { IT_VOLT, IT_CURRENT, IT_ILIM, IT_VMIN, IT_VCUT, IT_LMODE, IT_SOUND, IT_THEME, IT_USBOFF, IT_FONT, IT_FX, IT_FXC, NITEMS };
 enum { CAT_CHARGE, CAT_LIMITS, CAT_PREFS, CAT_DIAG, NCATS };
 static uint8_t cat_first(uint8_t c)
 {
@@ -42,6 +42,8 @@ static const char *item_label(uint8_t it)
     case IT_SOUND:   return "SOUND";
     case IT_THEME:   return "THEME";
     case IT_FONT:    return "FONT";
+    case IT_FX:      return "ANIMATION";
+    case IT_FXC:     return "ANIM COLOR";
     default:         return "DISABLE USB POWER";
     }
 }
@@ -51,8 +53,8 @@ static char XD rowtxt[ROW_COLS + 1];
 static char XD tmp[12];
 
 /* the setting each item edits, and the largest value of the plain choices (the current and the two limits step by their own rules) */
-static uint8_t XD *const CODE SLOT[NITEMS] = { &settings.volt, &settings.cur, &settings.ilim, &settings.vmin, &settings.vcut, &settings.lmode, &settings.sound, &settings.theme, &settings.usb_off, &settings.font };
-static const CODE uint8_t MAX[NITEMS] = { NVOLTS - 1, 0, 0, 0, 1, LM_NMODES - 1, 1, TH_COUNT - 1, 1, FONT_COUNT - 1 };
+static uint8_t XD *const CODE SLOT[NITEMS] = { &settings.volt, &settings.cur, &settings.ilim, &settings.vmin, &settings.vcut, &settings.lmode, &settings.sound, &settings.theme, &settings.usb_off, &settings.font, &settings.fx, &settings.fxc };
+static const CODE uint8_t MAX[NITEMS] = { NVOLTS - 1, 0, 0, 0, 1, LM_NMODES - 1, 1, TH_COUNT - 1, 1, FONT_COUNT - 1, FX_COUNT - 1, FXC_COUNT - 1 };
 
 static uint8_t is_locked(uint8_t it) { return running && (it == IT_VOLT || it == IT_CURRENT || it == IT_USBOFF); }
 
@@ -120,6 +122,9 @@ static void value(uint8_t it)
     case IT_FONT:    s = v == FONT_PLAIN ? "PLAIN" : v == FONT_SEG ? "7-SEG" : v == FONT_BOLD ? "BOLD" :
                            v == FONT_BANGERS ? "BANGERS" : v == FONT_BUNGEE ? "BUNGEE" :
                            v == FONT_SHADOW ? "SHADOW" : "GLORIA"; break;
+    case IT_FX:      s = v == FX_SNAKE ? "SNAKE" : "ROCKET"; break;
+    case IT_FXC:     s = v == 0 ? "WHITE" : v == 1 ? "PINK" : v == 2 ? "CYAN" : v == 3 ? "GREEN" :
+                           v == 4 ? "ORANGE" : v == 5 ? "RED" : v == 6 ? "MAGENTA" : "YELLOW"; break;
     case IT_USBOFF:  s = v ? "YES" : "NO"; break;
     case IT_ILIM:    if (v) fmt_a1(tmp, (uint16_t)(v * 100u)); else s = "OFF"; break;
     case IT_VMIN:

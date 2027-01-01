@@ -25,6 +25,8 @@ uint8_t cfg_valid_ch_cur(uint8_t raw) { return cal_cur_valid(raw) ? raw : 0; }
 uint8_t cfg_valid_ch_off(uint8_t raw) { return raw < (1u << NPORTS) ? raw : 0; }
 uint8_t cfg_valid_usb_off(uint8_t raw) { return raw == 1; }
 uint8_t cfg_valid_font(uint8_t raw) { return raw < FONT_COUNT ? raw : FONT_SEG; }        /* erased 0xFF = 7-seg */
+uint8_t cfg_valid_fx(uint8_t raw) { return raw < FX_COUNT ? raw : FX_SNAKE; }
+uint8_t cfg_valid_fxc(uint8_t raw) { return raw < FXC_COUNT ? raw : 1; }                 /* 1 = pink */
 
 cfg_t XD settings;
 
@@ -43,4 +45,6 @@ void cfg_validate(void)
     settings.ch_off = cfg_valid_ch_off(settings.ch_off);
     settings.usb_off = cfg_valid_usb_off(settings.usb_off);
     settings.font = cfg_valid_font(settings.font);
+    settings.fx = cfg_valid_fx(settings.fx);
+    settings.fxc = cfg_valid_fxc(settings.fxc);
 }

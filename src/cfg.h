@@ -18,8 +18,15 @@ typedef struct {
     uint8_t ch_cur[NPORTS];           /* a current per port, 0 = the global one */
     uint8_t ch_off;                   /* bit k set: port k sits the run out */
     uint8_t usb_off;                  /* 1 = DISABLE USB POWER: the input bypass (P5.3) is never turned on, see hal_profile */
-    uint8_t font;                     /* digit style: 0 = plain 5x7, 1 = 7-segment, 2 = bold (font.h FONT_*) */
+    uint8_t font;                     /* digit style: font.h FONT_* */
+    uint8_t fx;                       /* charging animation: FX_SNAKE / FX_ROCKET */
+    uint8_t fxc;                      /* animation colour index (FXC_*) */
 } cfg_t;
+
+#define FX_SNAKE  0
+#define FX_ROCKET 1
+#define FX_COUNT  2
+#define FXC_COUNT 8
 
 extern cfg_t XD settings;
 
@@ -35,6 +42,8 @@ uint8_t cfg_valid_ch_cur(uint8_t raw);        /* 21, 28 ... 91, else 0 (same as 
 uint8_t cfg_valid_ch_off(uint8_t raw);        /* one bit per port, else (erased flash) none */
 uint8_t cfg_valid_usb_off(uint8_t raw);       /* 1 = USB power disabled, else 0 */
 uint8_t cfg_valid_font(uint8_t raw);          /* a font.h FONT_* digit style, else FONT_SEG (erased 0xFF = 7-seg) */
+uint8_t cfg_valid_fx(uint8_t raw);            /* FX_SNAKE / FX_ROCKET, else FX_SNAKE */
+uint8_t cfg_valid_fxc(uint8_t raw);           /* an animation colour index, else 1 (pink) */
 void    cfg_validate(void);                   /* every field of `settings` through its rule */
 
 /* target only */

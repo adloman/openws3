@@ -25,6 +25,8 @@ static uint16_t XD box_bg[NBOX];
 static uint8_t XD hdr_big[3];                /* the header box is drawn with a big Google font */
 static uint16_t XD rocket_pos[NPORTS];        /* the charging rocket: position round the cell border */
 static uint8_t XD rocket_on[NPORTS];          /* whether the rocket is painted for this port */
+static uint16_t XD snake_pos[NPORTS];         /* the charging snake: arc start round the cell border */
+static uint8_t XD snake_on[NPORTS];           /* whether the snake is painted for this port */
 static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
 
@@ -285,6 +287,41 @@ static void rocket_draw(uint8_t x, uint8_t y, uint8_t o, uint16_t fg, uint16_t b
     }
 }
 
+/* the charging snake (FX_SNAKE): a 30 px arc that travels round the cell border (inset 2 px, 2 px thick).
+ * The border is walked clockwise: top 0..71, right 72..159, bottom 160..231, left 232..319. */
+#define SNK_L    30
+#define SNK_STEP 6
+#define SNK_P    320
+static void snake_seg(uint8_t x, uint8_t y, uint16_t lo, uint16_t hi, uint16_t c) REENT
+{
+    if (lo < 72) {
+        uint16_t b = hi < 72 ? hi : 72;
+        lcd_fill((uint8_t)(x + 2 + lo), (uint8_t)(y + 2), (uint8_t)(b - lo), 2, c);
+    }
+    if (lo < 160 && hi > 72) {
+        uint16_t a = lo > 72 ? (uint16_t)(lo - 72) : 0, b = (uint16_t)((hi < 160 ? hi : 160) - 72);
+        lcd_fill((uint8_t)(x + 74), (uint8_t)(y + 2 + a), 2, (uint8_t)(b - a), c);
+    }
+    if (lo < 232 && hi > 160) {
+        uint16_t a = lo > 160 ? (uint16_t)(lo - 160) : 0, b = (uint16_t)((hi < 232 ? hi : 232) - 160);
+        lcd_fill((uint8_t)(x + 75 - b), (uint8_t)(y + 90), (uint8_t)(b - a), 2, c);
+    }
+    if (hi > 232) {
+        uint16_t a = lo > 232 ? (uint16_t)(lo - 232) : 0, b = (uint16_t)(hi - 232);
+        lcd_fill((uint8_t)(x + 2), (uint8_t)(y + 91 - b), 2, (uint8_t)(b - a), c);
+    }
+}
+static void snake_arc(uint8_t x, uint8_t y, uint16_t s, uint16_t c) REENT
+{
+    uint16_t e = (uint16_t)(s + SNK_L);
+    if (e <= SNK_P) snake_seg(x, y, s, e, c);
+    else { snake_seg(x, y, s, SNK_P, c); snake_seg(x, y, 0, (uint16_t)(e - SNK_P), c); }
+}
+
+/* animation colours (settings.fxc): 0 white, 1 pink, 2 cyan, 3 green, 4 orange, 5 red, 6 magenta, 7 yellow */
+static const CODE uint16_t FXC[FXC_COUNT] = { 0xFFFF, 0xF618, 0x07FF, 0x07E0, 0xFC60, 0xF98C, 0xF81F, 0xFFE0 };
+static uint16_t anim_colour(void) REENT { return FXC[settings.fxc < FXC_COUNT ? settings.fxc : 1]; }
+
 static void frame(uint8_t x, uint8_t y, uint16_t c) REENT
 {
     lcd_fill(x, y, UI_CELL_W, UI_FRAME, c);
@@ -518,21 +555,41 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    {                                                /* part 3: the rocket travels round the cell while it charges */
-        uint8_t on = rocket_on[p];
-        uint16_t pos = rocket_pos[p];
+    {                                                /* part 3: charging animation — snake or rocket, in settings.fxc colour */
+        uint8_t ron = rocket_on[p], son = snake_on[p], active;
+        uint16_t rpos = rocket_pos[p], spos = snake_pos[p];
         uint8_t tx, ty, o;
-        if (!s->ps && (st == PS_CHARGE || st == PS_BLEED)) {
-            if (on) { o = rocket_tl(x, y, pos, &tx, &ty); rocket_draw(tx, ty, o, bg, bg); }   /* erase the old rocket */
-            pos = (uint16_t)(pos + RKT_STEP);
-            if (pos >= RKT_P) pos = (uint16_t)(pos - RKT_P);
-            rocket_pos[p] = pos; rocket_on[p] = 1;
-            o = rocket_tl(x, y, pos, &tx, &ty);
-            rocket_draw(tx, ty, o, RKT_PINK, bg);     /* flesh-pink rocket facing the way it flies */
-        } else if (on) {
-            o = rocket_tl(x, y, pos, &tx, &ty);
-            rocket_draw(tx, ty, o, bg, bg);           /* no longer charging: remove it */
-            rocket_on[p] = 0;
+        active = (uint8_t)(!s->ps && (st == PS_CHARGE || st == PS_BLEED));
+        if (settings.fx == FX_ROCKET) {
+            if (son) { snake_arc(x, y, spos, bg); snake_on[p] = 0; }
+            if (active) {
+                if (ron) { o = rocket_tl(x, y, rpos, &tx, &ty); rocket_draw(tx, ty, o, bg, bg); }
+                rpos = (uint16_t)(rpos + RKT_STEP);
+                if (rpos >= RKT_P) rpos = (uint16_t)(rpos - RKT_P);
+                rocket_pos[p] = rpos; rocket_on[p] = 1;
+                o = rocket_tl(x, y, rpos, &tx, &ty);
+                rocket_draw(tx, ty, o, anim_colour(), bg);
+            } else if (ron) {
+                o = rocket_tl(x, y, rpos, &tx, &ty);
+                rocket_draw(tx, ty, o, bg, bg);
+                rocket_on[p] = 0;
+            }
+        } else {
+            if (ron) {
+                o = rocket_tl(x, y, rpos, &tx, &ty);
+                rocket_draw(tx, ty, o, bg, bg);
+                rocket_on[p] = 0;
+            }
+            if (active) {
+                if (son) snake_arc(x, y, spos, bg);
+                spos = (uint16_t)(spos + SNK_STEP);
+                if (spos >= SNK_P) spos = (uint16_t)(spos - SNK_P);
+                snake_pos[p] = spos; snake_on[p] = 1;
+                snake_arc(x, y, spos, anim_colour());
+            } else if (son) {
+                snake_arc(x, y, spos, bg);
+                snake_on[p] = 0;
+            }
         }
     }
 }

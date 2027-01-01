@@ -122,7 +122,7 @@ static void value(uint8_t it)
     case IT_FONT:    s = v == FONT_PLAIN ? "PLAIN" : v == FONT_SEG ? "7-SEG" : v == FONT_BOLD ? "BOLD" :
                            v == FONT_BANGERS ? "BANGERS" : v == FONT_BUNGEE ? "BUNGEE" :
                            v == FONT_SHADOW ? "SHADOW" : "GLORIA"; break;
-    case IT_FX:      s = v == FX_SNAKE ? "SNAKE" : "ROCKET"; break;
+    case IT_FX:      s = v == FX_SNAKE ? "SNAKE" : v == FX_ROCKET ? "ROCKET" : "RUNNER"; break;
     case IT_FXC:     s = v == 0 ? "WHITE" : v == 1 ? "PINK" : v == 2 ? "CYAN" : v == 3 ? "GREEN" :
                            v == 4 ? "ORANGE" : v == 5 ? "RED" : v == 6 ? "MAGENTA" : "YELLOW"; break;
     case IT_USBOFF:  s = v ? "YES" : "NO"; break;

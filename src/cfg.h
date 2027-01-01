@@ -25,7 +25,8 @@ typedef struct {
 
 #define FX_SNAKE  0
 #define FX_ROCKET 1
-#define FX_COUNT  2
+#define FX_RUNNER 2
+#define FX_COUNT  3
 #define FXC_COUNT 8
 
 extern cfg_t XD settings;

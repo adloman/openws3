@@ -27,6 +27,8 @@ static uint16_t XD rocket_pos[NPORTS];        /* the charging rocket: position r
 static uint8_t XD rocket_on[NPORTS];          /* whether the rocket is painted for this port */
 static uint16_t XD snake_pos[NPORTS];         /* the charging snake: arc start round the cell border */
 static uint8_t XD snake_on[NPORTS];           /* whether the snake is painted for this port */
+static uint16_t XD runner_pos[NPORTS];        /* the charging stick man: position round the cell border */
+static uint8_t XD runner_fr[NPORTS], runner_on[NPORTS];   /* its run-cycle frame and whether it is painted */
 static uint8_t XD next_el;
 static uint8_t XD hdr_sx[3], hdr_len[3];     /* the header text geometry last drawn */
 
@@ -290,7 +292,7 @@ static void rocket_draw(uint8_t x, uint8_t y, uint8_t o, uint16_t fg, uint16_t b
 /* the charging snake (FX_SNAKE): a 30 px arc that travels round the cell border (inset 2 px, 2 px thick).
  * The border is walked clockwise: top 0..71, right 72..159, bottom 160..231, left 232..319. */
 #define SNK_L    30
-#define SNK_STEP 6
+#define SNK_STEP 12
 #define SNK_P    320
 static void snake_seg(uint8_t x, uint8_t y, uint16_t lo, uint16_t hi, uint16_t c) REENT
 {
@@ -316,6 +318,22 @@ static void snake_arc(uint8_t x, uint8_t y, uint16_t s, uint16_t c) REENT
     uint16_t e = (uint16_t)(s + SNK_L);
     if (e <= SNK_P) snake_seg(x, y, s, e, c);
     else { snake_seg(x, y, s, SNK_P, c); snake_seg(x, y, 0, (uint16_t)(e - SNK_P), c); }
+}
+
+/* the charging stick man (FX_RUNNER): its centre follows a 57 x 71 rectangle round the cell; top-left = centre - (7,11) */
+#define RUN_PA 57
+#define RUN_PB 71
+#define RUN_P  256
+#define RUN_STEP 10
+static uint8_t runner_tl(uint8_t x, uint8_t y, uint16_t pos, uint8_t *tx, uint8_t *ty) REENT
+{
+    uint8_t cx, cy, o;
+    if (pos < RUN_PA) { cx = (uint8_t)(x + 10 + pos); cy = (uint8_t)(y + 11); o = 0; }
+    else if (pos < RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67); cy = (uint8_t)(y + 11 + pos - RUN_PA); o = 1; }
+    else if (pos < 2 * RUN_PA + RUN_PB) { cx = (uint8_t)(x + 67 - (pos - RUN_PA - RUN_PB)); cy = (uint8_t)(y + 82); o = 2; }
+    else { cx = (uint8_t)(x + 10); cy = (uint8_t)(y + 82 - (pos - 2 * RUN_PA - RUN_PB)); o = 3; }
+    *tx = (uint8_t)(cx - 7); *ty = (uint8_t)(cy - 11);
+    return o;
 }
 
 /* animation colours (settings.fxc): 0 white, 1 pink, 2 cyan, 3 green, 4 orange, 5 red, 6 magenta, 7 yellow */
@@ -555,13 +573,21 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill((uint8_t)(x + UI_DOT_X), (uint8_t)(y + UI_DOT_Y), UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    {                                                /* part 3: charging animation — snake or rocket, in settings.fxc colour */
-        uint8_t ron = rocket_on[p], son = snake_on[p], active;
-        uint16_t rpos = rocket_pos[p], spos = snake_pos[p];
-        uint8_t tx, ty, o;
+    {                                                /* part 3: charging animation — snake, rocket or runner, in settings.fxc colour */
+        uint8_t ron = rocket_on[p], son = snake_on[p], uon = runner_on[p], active;
+        uint16_t rpos = rocket_pos[p], spos = snake_pos[p], upos = runner_pos[p];
+        uint8_t ufr = runner_fr[p], tx, ty, o;
         active = (uint8_t)(!s->ps && (st == PS_CHARGE || st == PS_BLEED));
+        if (settings.fx != FX_ROCKET && ron) {       /* another animation was selected: remove this one */
+            o = rocket_tl(x, y, rpos, &tx, &ty); rocket_draw(tx, ty, o, bg, bg); rocket_on[p] = 0; ron = 0;
+        }
+        if (settings.fx != FX_SNAKE && son) {
+            snake_arc(x, y, spos, bg); snake_on[p] = 0; son = 0;
+        }
+        if (settings.fx != FX_RUNNER && uon) {
+            o = runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, o, ufr, bg, bg); runner_on[p] = 0; uon = 0;
+        }
         if (settings.fx == FX_ROCKET) {
-            if (son) { snake_arc(x, y, spos, bg); snake_on[p] = 0; }
             if (active) {
                 if (ron) { o = rocket_tl(x, y, rpos, &tx, &ty); rocket_draw(tx, ty, o, bg, bg); }
                 rpos = (uint16_t)(rpos + RKT_STEP);
@@ -574,12 +600,21 @@ static void element(const ui_state_t *s, uint8_t e) REENT
                 rocket_draw(tx, ty, o, bg, bg);
                 rocket_on[p] = 0;
             }
-        } else {
-            if (ron) {
-                o = rocket_tl(x, y, rpos, &tx, &ty);
-                rocket_draw(tx, ty, o, bg, bg);
-                rocket_on[p] = 0;
+        } else if (settings.fx == FX_RUNNER) {
+            if (active) {
+                if (uon) { o = runner_tl(x, y, upos, &tx, &ty); lcd_runner(tx, ty, o, ufr, bg, bg); }
+                upos = (uint16_t)(upos + RUN_STEP);
+                if (upos >= RUN_P) upos = (uint16_t)(upos - RUN_P);
+                ufr = (uint8_t)((ufr + 1) & 3);
+                runner_pos[p] = upos; runner_fr[p] = ufr; runner_on[p] = 1;
+                o = runner_tl(x, y, upos, &tx, &ty);
+                lcd_runner(tx, ty, o, ufr, anim_colour(), bg);
+            } else if (uon) {
+                o = runner_tl(x, y, upos, &tx, &ty);
+                lcd_runner(tx, ty, o, ufr, bg, bg);
+                runner_on[p] = 0;
             }
+        } else {
             if (active) {
                 if (son) snake_arc(x, y, spos, bg);
                 spos = (uint16_t)(spos + SNK_STEP);

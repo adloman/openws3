@@ -16,15 +16,21 @@ enum { FONT_PLAIN = 0, FONT_SEG = 1, FONT_BOLD = 2, FONT_BANGERS = 3, FONT_BUNGE
 #define BIG_CELL_W  13
 #define BIG_CELL_H  26
 
+/* stick-man run cycle: 4 orientations (right, down, left, up) x 4 frames, 14x22 (bit0 = leftmost column) */
+#define RUN_W  14
+#define RUN_H  22
+
 #ifdef __SDCC
 extern const __code uint8_t font5x7[];
 extern const __code uint8_t font5x7seg[];     /* the same table with 7-segment digits */
 extern const __code uint8_t font5x7b[];       /* the same table with bold digits */
 extern const __code uint16_t font_big_cell[4][BIG_CHARS][BIG_CELL_H];
+extern const __code uint16_t font_runner[4][4][RUN_H];
 #else
 extern const uint8_t font5x7[];
 extern const uint8_t font5x7seg[];
 extern const uint8_t font5x7b[];
 extern const uint16_t font_big_cell[4][BIG_CHARS][BIG_CELL_H];
+extern const uint16_t font_runner[4][4][RUN_H];
 #endif
 #endif
